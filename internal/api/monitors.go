@@ -116,31 +116,53 @@ func (s *Server) deleteMonitor(w http.ResponseWriter, r *http.Request) {
 
 // listChecks returns the checks of the last ?days (1 by default, 90 at most), newest first.
 func (s *Server) listChecks(w http.ResponseWriter, r *http.Request) {
-	id, err := pathID(r)
+	id, days, err := s.monitorRange(r, 1)
 	if err != nil {
 		writeError(w, err)
 		return
 	}
-	days := 1
-	if v := r.URL.Query().Get("days"); v != "" {
-		days, err = strconv.Atoi(v)
-		if err != nil || days < 1 || days > 90 {
-			writeError(w, errBadInput("days goes from 1 to 90"))
-			return
-		}
-	}
-	if _, err := s.store.GetMonitor(r.Context(), id, time.Now()); err != nil {
-		writeError(w, err)
-		return
-	}
-	// ponytail: capped at 5000 rows. 90 days of one-minute checks is far more;
-	// add per-day totals when the status page needs the whole range.
+	// ponytail: capped at 5000 rows, about 3 days of one-minute checks. Longer
+	// ranges read /days instead.
 	checks, err := s.store.Checks(r.Context(), id, time.Now().AddDate(0, 0, -days), 5000)
 	if err != nil {
 		writeError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, checks)
+}
+
+// listDays returns uptime per day for the last ?days (90 by default), oldest first.
+func (s *Server) listDays(w http.ResponseWriter, r *http.Request) {
+	id, days, err := s.monitorRange(r, 90)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	list, err := s.store.Days(r.Context(), id, time.Now().AddDate(0, 0, -days))
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, list)
+}
+
+// monitorRange reads the monitor id and ?days (1 to 90) and checks the monitor exists.
+func (s *Server) monitorRange(r *http.Request, defaultDays int) (int64, int, error) {
+	id, err := pathID(r)
+	if err != nil {
+		return 0, 0, err
+	}
+	days := defaultDays
+	if v := r.URL.Query().Get("days"); v != "" {
+		days, err = strconv.Atoi(v)
+		if err != nil || days < 1 || days > 90 {
+			return 0, 0, errBadInput("days goes from 1 to 90")
+		}
+	}
+	if _, err := s.store.GetMonitor(r.Context(), id, time.Now()); err != nil {
+		return 0, 0, err
+	}
+	return id, days, nil
 }
 
 func (s *Server) respondMonitor(w http.ResponseWriter, r *http.Request, id int64, status int) {

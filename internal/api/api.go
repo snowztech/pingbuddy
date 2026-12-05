@@ -40,6 +40,7 @@ func (s *Server) Handler() http.Handler {
 	auth("PUT /api/monitors/{id}", s.updateMonitor)
 	auth("DELETE /api/monitors/{id}", s.deleteMonitor)
 	auth("GET /api/monitors/{id}/checks", s.listChecks)
+	auth("GET /api/monitors/{id}/days", s.listDays)
 
 	auth("GET /api/jobs", s.listJobs)
 	auth("POST /api/jobs", s.createJob)

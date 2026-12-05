@@ -212,3 +212,36 @@ func oneRow(res sql.Result, err error) error {
 	}
 	return err
 }
+
+// Day sums up one day of checks, for the 90-day history bars.
+type Day struct {
+	Date   string  `json:"date"` // 2026-12-05, in UTC
+	Uptime float64 `json:"uptime"`
+	Checks int     `json:"checks"`
+	Down   int     `json:"down"`
+	AvgMS  int64   `json:"avg_ms"`
+}
+
+// Days returns one entry per day that has checks, oldest first.
+// ponytail: days are UTC, so a bar can split someone's evening in two. Pass
+// the browser's offset in if anyone notices.
+func (s *Store) Days(ctx context.Context, monitorID int64, since time.Time) ([]Day, error) {
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT date(at, 'unixepoch') AS d, avg(up) * 100, count(*), count(*) - sum(up), CAST(avg(response_ms) AS INTEGER)
+		FROM checks WHERE monitor_id = ? AND at >= ?
+		GROUP BY d ORDER BY d`, monitorID, since.Unix())
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	list := []Day{}
+	for rows.Next() {
+		var d Day
+		if err := rows.Scan(&d.Date, &d.Uptime, &d.Checks, &d.Down, &d.AvgMS); err != nil {
+			return nil, err
+		}
+		list = append(list, d)
+	}
+	return list, rows.Err()
+}
