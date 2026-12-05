@@ -4,6 +4,8 @@ Notable changes to PingBuddy. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-05
+
 ### Added
 
 - Set up email from the dashboard: your first Email channel asks for a Resend API key or SMTP server, and Settings → Email changes it later. It sends a test email before saving. `RESEND_API_KEY` and `SMTP_*` still work and win when set.
@@ -27,5 +29,6 @@ The first release of PingBuddy as a self-hosted tool: one binary with the dashbo
 - **Account.** Change your password from Settings. Forgot password? sends a code by email, or prints it in the log. `pingbuddy reset-password` works on the server too.
 - `pingbuddy healthcheck` for Docker, and `/healthz` for outside monitors.
 
-[Unreleased]: https://github.com/snowztech/pingbuddy/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/snowztech/pingbuddy/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/snowztech/pingbuddy/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/snowztech/pingbuddy/releases/tag/v0.1.0
