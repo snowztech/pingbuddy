@@ -4,7 +4,7 @@ import { TrashIcon } from "@snowztech/ui";
 import { toast } from "@snowztech/ui/client";
 import { api, useApi, type Channel, type ChannelKind, type DataInfo } from "../api";
 import { bytes, count, dateTime } from "../format";
-import { ChannelDialog, ChannelMark, channelNames as names } from "../forms";
+import { ChannelDialog, ChannelMark, channelNames as names, PasswordDialog } from "../forms";
 import { Confirm, Loading, LoadError, PageHeader, Stat } from "../ui";
 
 const kinds: ChannelKind[] = ["email", "discord", "slack", "webhook"];
@@ -86,6 +86,8 @@ export function SettingsPage() {
       </section>
 
       <DataPanel />
+
+      <AccountPanel />
 
       <ChannelDialog
         open={adding}
@@ -213,3 +215,22 @@ function DataPanel() {
   );
 }
 
+
+function AccountPanel() {
+  const { data: me } = useApi<{ email: string; version: string }>("/me", 0);
+  const [password, setPassword] = useState(false);
+
+  return (
+    <section className="pb-panel">
+      <div className="pb-panel-head">
+        <div>
+          <h2>Account</h2>
+          <p className="pb-muted">{me ? `Signed in as ${me.email}` : "\u00a0"}</p>
+        </div>
+        <Button onClick={() => setPassword(true)}>Change password</Button>
+      </div>
+      {me && <p className="pb-muted pb-version">PingBuddy {me.version}</p>}
+      <PasswordDialog open={password} onClose={() => setPassword(false)} />
+    </section>
+  );
+}

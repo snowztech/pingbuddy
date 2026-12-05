@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Avatar, Button, SettingsIcon } from "@snowztech/ui";
+import { Avatar, Button } from "@snowztech/ui";
 import { Menu, ThemeToggle } from "@snowztech/ui/client";
 import { api, ApiError } from "./api";
 import { AuthPage } from "./pages/auth";
@@ -7,12 +7,11 @@ import { JobPage, JobsPage } from "./pages/jobs";
 import { MonitorPage, MonitorsPage } from "./pages/monitors";
 import { SettingsPage } from "./pages/settings";
 import { StatusPagesPage } from "./pages/status-pages";
-import { PasswordDialog } from "./forms";
 import { StatusPage } from "./pages/status";
 import { Link, navigate, usePath } from "./router";
 import { LoadError } from "./ui";
 
-type Session = { state: "loading" } | { state: "setup" } | { state: "signed-out" } | { state: "in"; email: string; version?: string } | { state: "error"; error: ApiError };
+type Session = { state: "loading" } | { state: "setup" } | { state: "signed-out" } | { state: "in"; email: string } | { state: "error"; error: ApiError };
 
 export function App() {
   const m = usePath().match(/^\/status(?:\/([a-z0-9-]+))?\/?$/);
@@ -24,8 +23,8 @@ function Dashboard() {
 
   async function check() {
     try {
-      const me = await api<{ email: string; version: string }>("GET", "/me");
-      setSession({ state: "in", email: me.email, version: me.version });
+      const me = await api<{ email: string }>("GET", "/me");
+      setSession({ state: "in", email: me.email });
     } catch (err) {
       const e = err as ApiError;
       if (e.status !== 401) return setSession({ state: "error", error: e });
@@ -50,7 +49,7 @@ function Dashboard() {
     case "signed-out":
       return <AuthPage setup={session.state === "setup"} onDone={(email) => setSession({ state: "in", email })} />;
     case "in":
-      return <Shell email={session.email} version={session.version} onSignOut={() => setSession({ state: "signed-out" })} />;
+      return <Shell email={session.email} onSignOut={() => setSession({ state: "signed-out" })} />;
   }
 }
 
@@ -60,9 +59,8 @@ const nav = [
   { to: "/status-pages", label: "Status", match: (p: string) => p.startsWith("/status-pages") },
 ];
 
-function Shell({ email, version, onSignOut }: { email: string; version?: string; onSignOut: () => void }) {
+function Shell({ email, onSignOut }: { email: string; onSignOut: () => void }) {
   const path = usePath();
-  const [password, setPassword] = useState(false);
 
   return (
     <>
@@ -79,16 +77,13 @@ function Shell({ email, version, onSignOut }: { email: string; version?: string;
             ))}
           </nav>
           <div className="pb-header-end">
-            <Link to="/settings" className="sn-icon-btn" aria-label="Settings" title="Settings" aria-current={path.startsWith("/settings") ? "page" : undefined}>
-              <SettingsIcon size={16} />
-            </Link>
             <ThemeToggle />
             <Menu
               trigger={<button type="button" className="pb-avatar-btn" aria-label={`Account, ${email}`}><Avatar name={email} size={28} /></button>}
               items={[
                 { label: email, disabled: true, onSelect: () => {} },
                 "separator",
-                { label: "Change password", onSelect: () => setPassword(true) },
+                { label: "Settings", onSelect: () => navigate("/settings") },
                 {
                   label: "Sign out",
                   onSelect: async () => {
@@ -105,8 +100,6 @@ function Shell({ email, version, onSignOut }: { email: string; version?: string;
       <main className="pb-main">
         <Page path={path} />
       </main>
-      {version && <footer className="pb-version">PingBuddy {version}</footer>}
-      <PasswordDialog open={password} onClose={() => setPassword(false)} />
     </>
   );
 }
