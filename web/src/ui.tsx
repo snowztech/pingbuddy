@@ -50,7 +50,7 @@ export function LoadError({ error, retry }: { error: ApiError; retry: () => void
   );
 }
 
-export function Stat({ label, value, tone }: { label: string; value: ReactNode; tone?: "success" | "danger" }) {
+export function Stat({ label, value, tone }: { label: string; value: ReactNode; tone?: "success" | "warning" | "danger" }) {
   return (
     <div className="pb-stat">
       <div className="pb-stat-label">{label}</div>

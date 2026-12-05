@@ -89,6 +89,21 @@ a { color: inherit; }
 .pb-stat-value { margin-top: var(--sn-s-1); font-size: var(--sn-text-2xl); font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 [data-tone="success"] { color: var(--sn-success); }
 [data-tone="danger"] { color: var(--sn-danger); }
+[data-tone="warning"] { color: var(--sn-warning); }
+
+.pb-chevron { flex-shrink: 0; margin-right: calc(var(--sn-s-2) * -1); color: var(--sn-fg-subtle); transition: transform var(--sn-transition), color var(--sn-transition); }
+a.pb-row:hover .pb-chevron { color: var(--sn-fg); transform: translateX(2px); }
+
+.pb-quick-add { display: flex; flex-direction: column; align-items: flex-end; gap: var(--sn-s-1); width: min(100%, 360px); }
+.pb-quick-add[data-big] { align-items: center; width: min(100%, 440px); margin-top: var(--sn-s-2); }
+.pb-quick-row { display: flex; gap: var(--sn-s-2); width: 100%; }
+.pb-quick-row > :first-child { flex: 1; min-width: 0; }
+.pb-quick-more { padding: 0; border: 0; background: none; color: var(--sn-fg-subtle); font: inherit; font-size: var(--sn-text-xs); cursor: pointer; }
+.pb-quick-more:hover { color: var(--sn-fg); }
+@media (max-width: 640px) {
+  .pb-page-action:has(.pb-quick-add), .pb-quick-add { width: 100%; }
+}
+.pb-quick-error { margin: 0; color: var(--sn-danger); font-size: var(--sn-text-xs); }
 
 /* Lists of monitors, jobs and channels */
 .pb-list { margin: 0; padding: 0; list-style: none; border: 1px solid var(--sn-border); border-radius: var(--sn-radius-surface); background: var(--sn-bg-elev-1); overflow: hidden; }

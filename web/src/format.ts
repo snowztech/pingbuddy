@@ -73,7 +73,17 @@ export const intervals = [
   { value: 15, short: "15 minutes" },
   { value: 30, short: "30 minutes" },
   { value: 60, short: "hour" },
+  { value: 1440, short: "day" },
 ];
+
+/** "every 5 minutes", "every hour", "every day". */
+export function every(minutes: number) {
+  const known = intervals.find((i) => i.value === minutes);
+  return `every ${known ? known.short : `${minutes} minutes`}`;
+}
+
+/** Slow answers get a warning color, so they stand out before they turn into outages. */
+export const slow = (n: number) => n >= 1000;
 
 export const schedules = [
   { value: "* * * * *", label: "Every minute" },

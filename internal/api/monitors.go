@@ -182,8 +182,11 @@ func (s *Server) respondMonitor(w http.ResponseWriter, r *http.Request, id int64
 func checkURL(raw string) (string, error) {
 	raw = strings.TrimSpace(raw)
 	u, err := url.Parse(raw)
-	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-		return "", errBadInput("url needs to start with http:// or https://")
+	if err != nil || u.Host == "" || strings.ContainsAny(raw, " \t") {
+		return "", errBadInput("that isn't a valid URL, try something like example.com")
+	}
+	if u.Scheme != "http" && u.Scheme != "https" {
+		return "", errBadInput("only http:// and https:// URLs can be checked")
 	}
 	return raw, nil
 }

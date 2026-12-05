@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
-import { Button, Callout, IconButton, Pulse } from "@snowztech/ui";
+import { Button, Callout, ChevronRightIcon, IconButton, Input, Pulse } from "@snowztech/ui";
 import { Menu, toast } from "@snowztech/ui/client";
 import { api, monitorInput, useApi, type Channel, type Check, type Day, type Monitor } from "../api";
 import { DayBars, MiniBars, ResponseChart } from "../charts";
 import { MonitorDialog } from "../forms";
-import { monitorState, ms, percent, relative, siteName, stateColor, stateLabel, time } from "../format";
+import { every, monitorState, ms, percent, slow, withScheme, relative, siteName, stateColor, stateLabel, time } from "../format";
 import { Link, navigate } from "../router";
 import { Confirm, Dots, Loading, LoadError, PageHeader, SiteIcon, Stat } from "../ui";
 
@@ -33,7 +33,7 @@ export function MonitorsPage() {
     <>
       <PageHeader
         title="Monitors"
-        action={monitors.length > 0 && <Button variant="primary" onClick={() => setAdding(true)}>Add monitor</Button>}
+        action={monitors.length > 0 && <QuickAdd onAdded={added} onMore={() => setAdding(true)} />}
       >
         {monitors.length > 0 && (down ? `${down} of ${monitors.length} down right now` : "Everything is up")}
       </PageHeader>
@@ -49,8 +49,8 @@ export function MonitorsPage() {
           <img src="/logo-dark.svg" alt="" className="pb-empty-logo pb-only-dark" />
           <img src="/logo-light.svg" alt="" className="pb-empty-logo pb-only-light" />
           <h2>Watch your first site</h2>
-          <p>PingBuddy loads it every few minutes and tells you the moment it stops answering.</p>
-          <Button variant="primary" size="lg" onClick={() => setAdding(true)}>Add a monitor</Button>
+          <p>Paste a URL. PingBuddy checks it every 5 minutes and tells you when it stops answering.</p>
+          <QuickAdd onAdded={added} onMore={() => setAdding(true)} big />
         </div>
       ) : (
         <>
@@ -67,6 +67,39 @@ export function MonitorsPage() {
 
       <MonitorDialog open={adding} onClose={() => setAdding(false)} onSaved={added} />
     </>
+  );
+}
+
+/** One field and Enter: the fastest way to watch a site. Options live behind "More". */
+function QuickAdd({ onAdded, onMore, big }: { onAdded: (m: Monitor) => void; onMore: () => void; big?: boolean }) {
+  const [url, setUrl] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  return (
+    <form
+      className="pb-quick-add"
+      data-big={big || undefined}
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (!url.trim()) return;
+        setBusy(true);
+        setError("");
+        try {
+          onAdded(await api<Monitor>("POST", "/monitors", { url: withScheme(url.trim()) }));
+          setUrl("");
+        } catch (err) {
+          setError((err as Error).message);
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      <div className="pb-quick-row">
+        <Input aria-label="URL to watch" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="example.com" inputMode="url" autoComplete="off" spellCheck={false} size={big ? "lg" : undefined} aria-invalid={!!error || undefined} />
+        <Button type="submit" variant="primary" size={big ? "lg" : undefined} disabled={busy}>Watch</Button>
+      </div>
+      {error ? <p className="pb-quick-error">{error}</p> : <button type="button" className="pb-quick-more" onClick={onMore}>More options</button>}
+    </form>
   );
 }
 
@@ -98,9 +131,10 @@ function MonitorRow({ m }: { m: Monitor }) {
           <small>24h</small>
         </span>
         <span className="pb-row-num pb-hide-sm">
-          <b>{last?.up ? ms(last.response_ms) : "–"}</b>
+          <b data-tone={last?.up && slow(last.response_ms) ? "warning" : undefined}>{last?.up ? ms(last.response_ms) : "–"}</b>
           <small>response</small>
         </span>
+        <ChevronRightIcon className="pb-chevron" aria-hidden="true" />
       </Link>
     </li>
   );
@@ -148,7 +182,7 @@ export function MonitorPage({ id }: { id: string }) {
       >
         <Pulse color={stateColor[state]} label={stateLabel[state]} />
         <span className="pb-muted">
-          {state === "paused" ? " · not checking" : ` · every ${m.interval_minutes === 1 ? "minute" : `${m.interval_minutes} minutes`}`}
+          {state === "paused" ? " · not checking" : ` · ${every(m.interval_minutes)}`}
           {m.last_check && ` · checked ${relative(m.last_check.at)}`}
         </span>
       </PageHeader>
@@ -163,7 +197,7 @@ export function MonitorPage({ id }: { id: string }) {
         <Stat label="24h uptime" value={percent(m.uptime.day)} />
         <Stat label="7-day uptime" value={percent(m.uptime.week)} />
         <Stat label="30-day uptime" value={percent(m.uptime.month)} />
-        <Stat label="Response" value={m.last_check?.up ? ms(m.last_check.response_ms) : "–"} />
+        <Stat label="Response" value={m.last_check?.up ? ms(m.last_check.response_ms) : "–"} tone={m.last_check?.up && slow(m.last_check.response_ms) ? "warning" : undefined} />
       </div>
 
       <section className="pb-panel">
