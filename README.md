@@ -57,11 +57,11 @@ Everything has a default, so none of these are needed to start.
 
 ## Build from source
 
-You need Go 1.26 or later.
+You need Go 1.26 or later and Node 24 for the dashboard.
 
 ```sh
 git clone https://github.com/snowztech/pingbuddy && cd pingbuddy
-make run
+make build && bin/pingbuddy
 ```
 
 ## Contributing

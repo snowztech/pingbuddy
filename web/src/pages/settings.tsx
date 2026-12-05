@@ -1,0 +1,102 @@
+import { useState } from "react";
+import { Button, IconButton } from "@snowztech/ui";
+import { BellIcon, BoltIcon, DiscordIcon, MailIcon, TrashIcon } from "@snowztech/ui";
+import { toast } from "@snowztech/ui/client";
+import { api, useApi, type Channel, type ChannelKind } from "../api";
+import { ChannelDialog } from "../forms";
+import { Confirm, Loading, LoadError, PageHeader } from "../ui";
+
+const icons: Record<ChannelKind, typeof MailIcon> = { email: MailIcon, discord: DiscordIcon, slack: BellIcon, webhook: BoltIcon };
+const names: Record<ChannelKind, string> = { email: "Email", discord: "Discord", slack: "Slack", webhook: "Webhook" };
+
+// Webhook URLs carry their secret in the path, so show only where they go.
+function shown(c: Channel) {
+  if (c.kind === "email") return c.target;
+  try {
+    return `${new URL(c.target).host}/…`;
+  } catch {
+    return c.target;
+  }
+}
+
+export function SettingsPage() {
+  const { data: channels, error, reload } = useApi<Channel[]>("/channels", 0);
+  const [adding, setAdding] = useState(false);
+  const [removing, setRemoving] = useState<Channel>();
+  const [testing, setTesting] = useState<number>();
+
+  async function test(c: Channel) {
+    setTesting(c.id);
+    try {
+      await api("POST", `/channels/${c.id}/test`);
+      toast(`Test sent to ${names[c.kind]}. Check that it arrived.`, { tone: "success" });
+    } catch (err) {
+      toast(`${names[c.kind]} refused the test: ${(err as Error).message}`, { tone: "danger", duration: 8000 });
+    } finally {
+      setTesting(undefined);
+    }
+  }
+
+  return (
+    <>
+      <PageHeader title="Settings" />
+
+      <section className="pb-panel">
+        <div className="pb-panel-head">
+          <div>
+            <h2>Alerts</h2>
+            <p className="pb-muted">Every channel here hears when a monitor goes down and when it comes back up.</p>
+          </div>
+          {channels && channels.length > 0 && <Button onClick={() => setAdding(true)}>Add channel</Button>}
+        </div>
+
+        {error && !channels && <LoadError error={error} retry={reload} />}
+        {!channels && !error && <Loading rows={1} />}
+        {channels?.length === 0 && (
+          <div className="pb-empty pb-empty--inline">
+            <p>No channels yet, so an outage would go unnoticed. Email, Discord, Slack or any webhook works.</p>
+            <Button variant="primary" onClick={() => setAdding(true)}>Add a channel</Button>
+          </div>
+        )}
+        {channels && channels.length > 0 && (
+          <ul className="pb-list pb-list--flat">
+            {channels.map((c) => {
+              const Icon = icons[c.kind];
+              return (
+                <li key={c.id} className="pb-row">
+                  <span className="pb-channel-icon"><Icon size={16} /></span>
+                  <span className="pb-row-main">
+                    <span className="pb-row-title">{names[c.kind]}</span>
+                    <span className="pb-row-sub">{shown(c)}</span>
+                  </span>
+                  <Button size="sm" disabled={testing === c.id} onClick={() => test(c)}>{testing === c.id ? "Sending…" : "Send test"}</Button>
+                  <IconButton size="sm" aria-label={`Remove ${names[c.kind]} channel`} onClick={() => setRemoving(c)}><TrashIcon size={14} /></IconButton>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+
+      <ChannelDialog
+        open={adding}
+        onClose={() => setAdding(false)}
+        onSaved={(c) => { reload(); toast(`${names[c.kind]} added. Send a test to make sure it arrives.`, { tone: "success" }); }}
+      />
+      <Confirm
+        open={!!removing}
+        title="Remove this channel?"
+        action="Remove"
+        onClose={() => setRemoving(undefined)}
+        onConfirm={async () => {
+          await api("DELETE", `/channels/${removing!.id}`);
+          setRemoving(undefined);
+          reload();
+          toast("Channel removed");
+        }}
+      >
+        PingBuddy stops sending alerts to {removing && shown(removing)}.
+      </Confirm>
+    </>
+  );
+}

@@ -6,14 +6,17 @@ PingBuddy should stay easy to use and never confusing. Good defaults beat new se
 
 ## Run it
 
-You need Go 1.26 or later.
+You need Go 1.26 or later, and Node 24 for the dashboard.
 
 ```sh
 git clone https://github.com/<you>/pingbuddy && cd pingbuddy
-make run
+make web   # build the dashboard once, so the binary can embed it
+make run   # the server and API on http://localhost:8080
 ```
 
-It listens on `http://localhost:8080`. Set `PORT` to change it.
+Working on the dashboard? Keep `make run` going and run `make dev` in a second terminal. Open `http://localhost:5173`: it reloads as you edit and sends `/api` to the Go server.
+
+The dashboard lives in `web/`. It uses [@snowztech/ui](https://github.com/snowztech/ui) for every control, so reach for a library component before writing your own, and use its `--sn-*` tokens for colors and spacing so light and dark both work.
 
 ## Before you open a PR
 

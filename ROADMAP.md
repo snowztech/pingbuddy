@@ -34,7 +34,7 @@ Move from two services (Next.js app + Go monitor) and MongoDB to a single Go bin
 - [x] **Monitor first.** Bring the Go monitor over and swap MongoDB for SQLite (`modernc.org/sqlite`, no CGO). Migrations are SQL files embedded in the binary. Keep the one-alert-per-outage fix from pingbuddy-monitor#4.
 - [x] **API.** The Next.js server actions become JSON endpoints in the Go server. There are about 17 of them.
 - [x] **Auth.** Password + session cookie in Go. First launch asks you to create the admin account. No next-auth, no OAuth.
-- [ ] **UI.** Move the dashboard from Next.js to Vite + React. The shadcn and Tailwind components carry over. Built into `web/dist` and embedded with `go:embed`.
+- [x] **UI.** Move the dashboard from Next.js to Vite + React on `@snowztech/ui`. Built into `web/dist` and embedded with `go:embed`.
 - [ ] **Public status page** `/s/:slug` rendered by Go templates. Loads fast, works without JavaScript.
 - [ ] **No billing.** Stripe and the plan limits go. Git history keeps them if a cloud version ever happens.
 - [ ] **Dogfood.** Run it on our own VPS, move our monitors over, shut down Render.
@@ -66,7 +66,7 @@ Small scope, done well.
 **Run it for real**
 - [ ] REST API with personal tokens, so a deploy script can pause checks while it ships.
 - [ ] Optional `pingbuddy.yaml` to declare monitors and jobs in git. The UI shows them as read-only.
-- [ ] History retention, 90 days by default, set by an env var.
+- [ ] **Your data.** History retention (90 days by default, changed in Settings), a Data screen with the database size and oldest check, and a one-click backup of the SQLite file. The data folder stays `DATA_DIR`.
 - [ ] Export and import of all settings as JSON.
 - [ ] Watch the watcher: PingBuddy can ping an outside heartbeat URL every minute, so you know if PingBuddy itself goes down.
 

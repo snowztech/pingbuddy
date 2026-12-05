@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en" data-theme="dark" data-sn-mode="powder" data-sn-accent="neutral">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark light" />
+    <title>PingBuddy</title>
+    <link rel="icon" href="/logo-light.svg" media="(prefers-color-scheme: light)" />
+    <link rel="icon" href="/logo-dark.svg" media="(prefers-color-scheme: dark)" />
+    <script>
+      // Pick the theme before the first paint, so it never flashes.
+      document.documentElement.dataset.theme =
+        localStorage.getItem("theme") || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
