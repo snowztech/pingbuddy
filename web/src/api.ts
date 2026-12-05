@@ -123,7 +123,10 @@ export interface DataInfo {
 export interface StatusPage {
   title: string;
   description: string;
+  logo_url: string;
+  site_url: string;
   monitors: { name: string; status: "up" | "down" | "pending" | "paused"; days: Day[] }[];
+  incidents: { name: string; start: string; end: string | null }[];
 }
 
 export interface StatusPageConfig {
@@ -131,5 +134,7 @@ export interface StatusPageConfig {
   slug: string;
   title: string;
   description: string;
+  logo_url: string;
+  site_url: string;
   monitors: { monitor_id: number; name: string }[];
 }

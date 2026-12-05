@@ -267,6 +267,8 @@ export function StatusPageDialog({ open, page, monitors, start, onClose, onSaved
   const [title, setTitle] = useState("");
   const [slug, setSlug] = useState("");
   const [description, setDescription] = useState("");
+  const [logo, setLogo] = useState("");
+  const [site, setSite] = useState("");
   const [picked, setPicked] = useState<Picked[]>([]);
 
   useEffect(() => {
@@ -274,6 +276,8 @@ export function StatusPageDialog({ open, page, monitors, start, onClose, onSaved
     setTitle(page?.title ?? "");
     setSlug(page?.slug ?? "");
     setDescription(page?.description ?? "");
+    setLogo(page?.logo_url ?? "");
+    setSite(page?.site_url ?? "");
     const first = start ?? (monitors.length === 1 ? monitors[0].id : undefined);
     setPicked(page?.monitors ?? (first ? [{ monitor_id: first, name: "" }] : []));
   }, [open, page, monitors, start]);
@@ -293,7 +297,7 @@ export function StatusPageDialog({ open, page, monitors, start, onClose, onSaved
       submit={page ? "Save" : "Create page"}
       onClose={onClose}
       onSubmit={async () => {
-        const body = { title, slug, description, monitors: picked.filter((p) => byID.has(p.monitor_id)) };
+        const body = { title, slug, description, logo_url: withScheme(logo.trim()), site_url: withScheme(site.trim()), monitors: picked.filter((p) => byID.has(p.monitor_id)) };
         onSaved(await api<StatusPageConfig>(page ? "PUT" : "POST", page ? `/status-pages/${page.id}` : "/status-pages", body));
       }}
     >
@@ -344,10 +348,19 @@ export function StatusPageDialog({ open, page, monitors, start, onClose, onSaved
         </div>
       </Field>
 
-      <details className="pb-advanced" open={!!page?.description}>
-        <summary>Advanced</summary>
+      <details className="pb-advanced" open={!!(page?.description || page?.logo_url || page?.site_url)}>
+        <summary>Customize</summary>
         <div className="pb-form">
-          <Field label="Description" htmlFor="sp-desc" hint="Shown under the title.">
+          <Field label="Logo" htmlFor="sp-logo" hint="A link to an image. Shown next to the title.">
+            <div className="pb-logo-field">
+              <span className="pb-logo-preview">{logo.trim() ? <img src={withScheme(logo.trim())} alt="" /> : null}</span>
+              <Input id="sp-logo" value={logo} onChange={(e) => setLogo(e.target.value)} placeholder="https://acme.com/logo.svg" />
+            </div>
+          </Field>
+          <Field label="Website" htmlFor="sp-site" hint="Visitors get a link back to it.">
+            <Input id="sp-site" value={site} onChange={(e) => setSite(e.target.value)} placeholder="https://acme.com" />
+          </Field>
+          <Field label="Description" htmlFor="sp-desc" hint="Shown above the status.">
             <Textarea id="sp-desc" value={description} onChange={(e) => setDescription(e.target.value)} rows={2} maxLength={200} placeholder="Live status of the Acme apps." />
           </Field>
         </div>
