@@ -57,6 +57,8 @@ func (s *Server) Handler() http.Handler {
 	auth("GET /api/data", s.getData)
 	auth("PUT /api/data", s.updateData)
 	auth("GET /api/data/backup", s.backup)
+	auth("DELETE /api/data/history", s.clearHistory)
+	auth("DELETE /api/monitors/{id}/checks", s.clearChecks)
 
 	// Refuses cross-site requests that change something, so another site
 	// can't use your session.

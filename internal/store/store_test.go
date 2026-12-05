@@ -152,4 +152,22 @@ func TestRetentionPruneAndBackup(t *testing.T) {
 	if days, _ := restored.RetentionDays(ctx); days != 7 {
 		t.Fatalf("backup keeps retention %d, want 7", days)
 	}
+
+	other, _ := db.AddMonitor(ctx, Monitor{URL: "https://b.example", IntervalMinutes: 5, AlertAll: true})
+	db.RecordCheck(ctx, Check{MonitorID: other, At: now, Up: true})
+	if err := db.ClearHistory(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	if st, _ := db.Stats(ctx); st.Checks != 1 {
+		t.Fatalf("%d checks after clearing one monitor, want the other monitor's 1", st.Checks)
+	}
+	if err := db.ClearHistory(ctx, 0); err != nil {
+		t.Fatal(err)
+	}
+	if st, _ := db.Stats(ctx); st.Checks != 0 || st.OldestCheck != nil {
+		t.Fatalf("stats %+v after clearing everything, want no checks", st)
+	}
+	if list, _ := db.Monitors(ctx, now); len(list) != 2 {
+		t.Fatalf("%d monitors after clearing history, want both kept", len(list))
+	}
 }

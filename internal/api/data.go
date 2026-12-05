@@ -73,3 +73,27 @@ func (s *Server) backup(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="pingbuddy-%s.db"`, time.Now().Format("2006-01-02")))
 	io.Copy(w, f)
 }
+
+// clearHistory deletes every check and job run, keeping what's set up.
+func (s *Server) clearHistory(w http.ResponseWriter, r *http.Request) {
+	if err := s.store.ClearHistory(r.Context(), 0); err != nil {
+		writeError(w, err)
+		return
+	}
+	s.getData(w, r)
+}
+
+func (s *Server) clearChecks(w http.ResponseWriter, r *http.Request) {
+	id, err := pathID(r)
+	if err == nil {
+		_, err = s.store.GetMonitor(r.Context(), id, time.Now())
+	}
+	if err == nil {
+		err = s.store.ClearHistory(r.Context(), id)
+	}
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}

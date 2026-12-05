@@ -296,4 +296,11 @@ func TestData(t *testing.T) {
 	if cd := resp.Header.Get("Content-Disposition"); !strings.Contains(cd, "pingbuddy-") {
 		t.Fatalf("backup filename header %q", cd)
 	}
+
+	if code := c.do("DELETE", "/api/monitors/99/checks", nil, nil); code != 404 {
+		t.Fatalf("clear an unknown monitor: got %d, want 404", code)
+	}
+	if code := c.do("DELETE", "/api/data/history", nil, &info); code != 200 {
+		t.Fatalf("clear history: got %d", code)
+	}
 }

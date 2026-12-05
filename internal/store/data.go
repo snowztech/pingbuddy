@@ -49,6 +49,27 @@ func (s *Store) Prune(ctx context.Context, before time.Time) (int64, error) {
 	return total, nil
 }
 
+// ClearHistory deletes the checks of one monitor, or every check and job run
+// when monitorID is 0. Monitors, jobs, channels and the account stay, so it's
+// a fresh start after testing rather than a reset.
+func (s *Store) ClearHistory(ctx context.Context, monitorID int64) error {
+	if monitorID != 0 {
+		_, err := s.db.ExecContext(ctx, `DELETE FROM checks WHERE monitor_id = ?`, monitorID)
+		return err
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for _, q := range []string{`DELETE FROM checks`, `DELETE FROM job_runs`} {
+		if _, err := tx.ExecContext(ctx, q); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
 // DataStats describes what's on disk, for the Data section in Settings.
 type DataStats struct {
 	Dir         string     `json:"dir"`

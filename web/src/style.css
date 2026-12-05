@@ -314,3 +314,7 @@ a.pb-row:focus-visible, .pb-stretch:focus-visible { outline: none; box-shadow: i
   .pb-panel .pb-stat { padding: var(--sn-s-3); }
   .pb-panel .pb-stat-value { font-size: var(--sn-text-lg); }
 }
+
+.pb-danger-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sn-s-3) var(--sn-s-4); padding-top: var(--sn-s-5); border-top: 1px solid var(--sn-border); }
+.pb-danger-row b { font-weight: 500; }
+.pb-danger-row p { margin: var(--sn-s-1) 0 0; font-size: var(--sn-text-sm); }

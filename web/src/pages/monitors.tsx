@@ -143,9 +143,10 @@ function MonitorRow({ m }: { m: Monitor }) {
 export function MonitorPage({ id }: { id: string }) {
   const { data: m, error, reload } = useApi<Monitor>(`/monitors/${id}`);
   const { data: checks, reload: reloadChecks } = useApi<Check[]>(`/monitors/${id}/checks?days=1`, 60_000);
-  const { data: days } = useApi<Day[]>(`/monitors/${id}/days`, 300_000);
+  const { data: days, reload: reloadDays } = useApi<Day[]>(`/monitors/${id}/days`, 300_000);
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [clearing, setClearing] = useState(false);
 
   if (error && !m) return <LoadError error={error} retry={reload} />;
   if (!m) return <Loading rows={2} />;
@@ -173,6 +174,7 @@ export function MonitorPage({ id }: { id: string }) {
               trigger={<IconButton bordered aria-label="More actions"><Dots /></IconButton>}
               items={[
                 { label: "Open site", onSelect: () => window.open(m.url, "_blank", "noopener") },
+                { label: "Clear history", onSelect: () => setClearing(true) },
                 "separator",
                 { label: "Delete", danger: true, onSelect: () => setDeleting(true) },
               ]}
@@ -241,6 +243,22 @@ export function MonitorPage({ id }: { id: string }) {
         }}
       >
         Its check history goes with it. This can't be undone.
+      </Confirm>
+      <Confirm
+        open={clearing}
+        title={`Clear the history of ${siteName(m.url)}?`}
+        action="Clear history"
+        onClose={() => setClearing(false)}
+        onConfirm={async () => {
+          await api("DELETE", `/monitors/${id}/checks`);
+          setClearing(false);
+          reload();
+          reloadChecks();
+          reloadDays();
+          toast("History cleared. Uptime starts fresh from the next check.");
+        }}
+      >
+        Every past check is deleted, so uptime and charts start over. The monitor and its settings stay.
       </Confirm>
     </>
   );

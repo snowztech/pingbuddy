@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"os"
@@ -23,10 +24,61 @@ import (
 // Set at build time with -ldflags "-X main.version=v1.2.3".
 var version = "dev"
 
+const usage = `PingBuddy watches your sites and runs your scheduled jobs.
+
+Usage:
+  pingbuddy                 start the server and dashboard
+  pingbuddy backup <file>   write a copy of the database to file, safe while the server runs
+  pingbuddy version         print the version
+
+Settings come from environment variables, see the README.
+`
+
 func main() {
-	if err := run(); err != nil {
-		log.Fatal(err)
+	cmd := ""
+	if len(os.Args) > 1 {
+		cmd = os.Args[1]
 	}
+	var err error
+	switch cmd {
+	case "":
+		err = run()
+	case "backup":
+		err = backup(os.Args[2:])
+	case "version", "--version", "-v":
+		fmt.Println(version)
+	case "help", "--help", "-h":
+		fmt.Print(usage)
+	default:
+		fmt.Fprint(os.Stderr, usage)
+		os.Exit(2)
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "pingbuddy:", err)
+		os.Exit(1)
+	}
+}
+
+// backup copies the database for cron jobs and scripts, so nobody has to
+// remember to click Download backup.
+func backup(args []string) error {
+	if len(args) != 1 {
+		return errors.New("usage: pingbuddy backup <file>")
+	}
+	out := args[0]
+	if _, err := os.Stat(out); err == nil {
+		return fmt.Errorf("%s already exists, pick a new name like pingbuddy-$(date +%%F).db", out)
+	}
+	db, err := store.Open(envOr("DATA_DIR", "data"))
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	if err := db.Backup(context.Background(), out); err != nil {
+		return err
+	}
+	fmt.Println("backed up to", out)
+	return nil
 }
 
 func run() error {

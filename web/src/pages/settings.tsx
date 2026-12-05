@@ -122,6 +122,7 @@ const keepFor = [
 function DataPanel() {
   const { data, error, reload } = useApi<DataInfo>("/data", 60_000);
   const [shorter, setShorter] = useState<number>();
+  const [wiping, setWiping] = useState(false);
 
   async function save(days: number) {
     await api("PUT", "/data", { retention_days: days });
@@ -170,8 +171,31 @@ function DataPanel() {
           <Field label="Location" hint="Set with DATA_DIR. To restore, stop PingBuddy, put a backup here as pingbuddy.db, and start it again.">
             <code className="pb-path">{data.dir}</code>
           </Field>
+
+          <div className="pb-danger-row">
+            <div>
+              <b>Delete all history</b>
+              <p className="pb-muted">Every check and job run. Monitors, jobs, channels and your account stay.</p>
+            </div>
+            <Button variant="danger" onClick={() => setWiping(true)} disabled={!data.checks && !data.job_runs}>Delete history</Button>
+          </div>
         </div>
       )}
+
+      <Confirm
+        open={wiping}
+        title="Delete all history?"
+        action="Delete all history"
+        onClose={() => setWiping(false)}
+        onConfirm={async () => {
+          await api("DELETE", "/data/history");
+          setWiping(false);
+          reload();
+          toast("History deleted. Uptime starts fresh from the next check.");
+        }}
+      >
+        Every check and job run is deleted, so uptime and charts start over. Download a backup first if you might want them.
+      </Confirm>
 
       <Confirm
         open={shorter != null}
