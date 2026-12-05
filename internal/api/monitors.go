@@ -11,11 +11,13 @@ import (
 )
 
 type monitorInput struct {
-	URL             string `json:"url"`
-	IntervalMinutes int    `json:"interval_minutes"` // 5 when left out
-	ExpectStatus    int    `json:"expect_status"`
-	ExpectBody      string `json:"expect_body"`
-	Paused          bool   `json:"paused"`
+	URL             string  `json:"url"`
+	IntervalMinutes int     `json:"interval_minutes"` // 5 when left out
+	ExpectStatus    int     `json:"expect_status"`
+	ExpectBody      string  `json:"expect_body"`
+	Paused          bool    `json:"paused"`
+	AlertAll        *bool   `json:"alert_all"` // true when left out
+	Channels        []int64 `json:"channels"`  // used when alert_all is false
 }
 
 func (in monitorInput) toMonitor() (store.Monitor, error) {
@@ -38,6 +40,8 @@ func (in monitorInput) toMonitor() (store.Monitor, error) {
 		ExpectStatus:    in.ExpectStatus,
 		ExpectBody:      in.ExpectBody,
 		Paused:          in.Paused,
+		AlertAll:        in.AlertAll == nil || *in.AlertAll,
+		Channels:        in.Channels,
 	}, nil
 }
 

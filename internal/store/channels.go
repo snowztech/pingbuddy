@@ -6,7 +6,7 @@ import (
 	"errors"
 )
 
-// A Channel is where alerts go. Every monitor alerts every channel.
+// A Channel is where alerts go. A monitor alerts all of them, or the ones it picked.
 type Channel struct {
 	ID     int64  `json:"id"`
 	Kind   string `json:"kind"`   // discord, slack, webhook or email
@@ -22,7 +22,19 @@ func (s *Store) AddChannel(ctx context.Context, c Channel) (int64, error) {
 }
 
 func (s *Store) Channels(ctx context.Context) ([]Channel, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT id, kind, target FROM channels ORDER BY id`)
+	return s.channels(ctx, `SELECT id, kind, target FROM channels ORDER BY id`)
+}
+
+// AlertChannels returns the channels a monitor's alerts go to.
+func (s *Store) AlertChannels(ctx context.Context, monitorID int64) ([]Channel, error) {
+	return s.channels(ctx, `
+		SELECT c.id, c.kind, c.target FROM channels c JOIN monitors m ON m.id = ?1
+		WHERE m.alert_all = 1 OR c.id IN (SELECT channel_id FROM monitor_channels WHERE monitor_id = ?1)
+		ORDER BY c.id`, monitorID)
+}
+
+func (s *Store) channels(ctx context.Context, query string, args ...any) ([]Channel, error) {
+	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
