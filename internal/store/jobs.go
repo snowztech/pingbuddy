@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"time"
 )
 
@@ -163,4 +164,13 @@ func (s *Store) UpdateJob(ctx context.Context, j Job) error {
 
 func (s *Store) DeleteJob(ctx context.Context, id int64) error {
 	return oneRow(s.db.ExecContext(ctx, `DELETE FROM jobs WHERE id = ?`, id))
+}
+
+// LastRunOK reports how a job's latest run went, and ran is false before its first run.
+func (s *Store) LastRunOK(ctx context.Context, jobID int64) (ok, ran bool, err error) {
+	err = s.db.QueryRowContext(ctx, `SELECT ok FROM job_runs WHERE job_id = ? ORDER BY id DESC LIMIT 1`, jobID).Scan(&ok)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, false, nil
+	}
+	return ok, err == nil, err
 }

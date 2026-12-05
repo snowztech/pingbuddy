@@ -19,6 +19,7 @@ import (
 
 type Alert struct {
 	MonitorID int64  // which monitor, to pick its channels
+	Job       bool   // a scheduled job, which alerts every channel
 	URL       string // what went down or came back
 	Up        bool
 	Error     string // why the check failed, empty when it's back up
@@ -29,6 +30,12 @@ type Alert struct {
 func (a Alert) Title() string {
 	if a.Test {
 		return "Test alert from PingBuddy, this channel works"
+	}
+	if a.Job && a.Up {
+		return "Job " + a.URL + " works again"
+	}
+	if a.Job {
+		return "Job " + a.URL + " failed"
 	}
 	if a.Up {
 		return a.URL + " is back up"

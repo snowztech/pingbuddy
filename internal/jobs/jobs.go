@@ -12,6 +12,7 @@ import (
 
 	"encoding/json"
 	"github.com/robfig/cron/v3"
+	"github.com/snowztech/pingbuddy/internal/notify"
 	"github.com/snowztech/pingbuddy/internal/reason"
 	"github.com/snowztech/pingbuddy/internal/store"
 	"net/http"
@@ -36,12 +37,13 @@ func Next(schedule string, t time.Time) (time.Time, error) {
 
 type Runner struct {
 	store     *store.Store
+	alert     func(context.Context, notify.Alert)
 	userAgent string
 	client    *http.Client
 }
 
-func New(s *store.Store, userAgent string) *Runner {
-	return &Runner{store: s, userAgent: userAgent, client: &http.Client{Timeout: runTimeout}}
+func New(s *store.Store, alert func(context.Context, notify.Alert), userAgent string) *Runner {
+	return &Runner{store: s, alert: alert, userAgent: userAgent, client: &http.Client{Timeout: runTimeout}}
 }
 
 // Run starts due jobs until ctx is done, then waits for runs in flight.
@@ -88,8 +90,19 @@ func (r *Runner) runAndRecord(ctx context.Context, job store.Job) {
 	if ctx.Err() != nil {
 		return
 	}
+	wasOK, ran, lastErr := r.store.LastRunOK(ctx, job.ID)
 	if err := r.store.RecordRun(ctx, run); err != nil {
 		log.Printf("jobs: record %s: %v", job.URL, err)
+		return
+	}
+	if lastErr != nil {
+		log.Printf("jobs: %v", lastErr)
+		return
+	}
+	// One alert when a job starts failing, one when it works again. A first
+	// run that fails counts: nobody has seen this job work yet.
+	if run.OK != (wasOK || !ran) {
+		r.alert(ctx, notify.Alert{Job: true, URL: job.URL, Up: run.OK, Error: run.Error, At: run.At})
 	}
 }
 
