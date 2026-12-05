@@ -8,6 +8,7 @@ import (
 	"net/smtp"
 	"strconv"
 	"strings"
+	"time"
 )
 
 type SMTP struct {
@@ -28,26 +29,31 @@ func (e Email) Send(ctx context.Context, a Alert) error {
 	if a.Error != "" {
 		body += "\r\n" + a.Error + "\r\n"
 	}
+	return e.SMTP.Send(e.To, a.Title(), body, a.At)
+}
+
+// Send mails a plain text message, for alerts and password reset codes.
+func (s SMTP) Send(to, subject, body string, at time.Time) error {
 	msg := strings.Join([]string{
-		"From: PingBuddy <" + e.SMTP.From + ">",
-		"To: " + e.To,
-		"Subject: " + a.Title(),
-		"Date: " + a.At.Format("Mon, 02 Jan 2006 15:04:05 -0700"),
+		"From: PingBuddy <" + s.From + ">",
+		"To: " + to,
+		"Subject: " + subject,
+		"Date: " + at.Format("Mon, 02 Jan 2006 15:04:05 -0700"),
 		"Content-Type: text/plain; charset=utf-8",
 		"",
 		body,
 	}, "\r\n")
 
-	addr := net.JoinHostPort(e.SMTP.Host, strconv.Itoa(e.SMTP.Port))
+	addr := net.JoinHostPort(s.Host, strconv.Itoa(s.Port))
 	var auth smtp.Auth
-	if e.SMTP.Username != "" {
-		auth = smtp.PlainAuth("", e.SMTP.Username, e.SMTP.Password, e.SMTP.Host)
+	if s.Username != "" {
+		auth = smtp.PlainAuth("", s.Username, s.Password, s.Host)
 	}
-	if e.SMTP.Port != 465 {
+	if s.Port != 465 {
 		// SendMail upgrades to STARTTLS on its own when the server offers it.
-		return smtp.SendMail(addr, auth, e.SMTP.From, []string{e.To}, []byte(msg))
+		return smtp.SendMail(addr, auth, s.From, []string{to}, []byte(msg))
 	}
-	return sendTLS(addr, e.SMTP.Host, auth, e.SMTP.From, e.To, []byte(msg))
+	return sendTLS(addr, s.Host, auth, s.From, to, []byte(msg))
 }
 
 // sendTLS is SendMail for port 465, where the connection is TLS before SMTP starts.

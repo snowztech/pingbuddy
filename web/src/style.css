@@ -490,3 +490,7 @@ a.pb-row:focus-visible, .pb-stretch:focus-visible { outline: none; box-shadow: i
 .pb-request > :focus { position: relative; z-index: 1; }
 .pb-row-title .pb-tag, .pb-tag-lg { margin-right: var(--sn-s-2); vertical-align: 0.15em; }
 .pb-tag-lg { font-size: var(--sn-text-sm); }
+
+.pb-auth-foot { display: flex; justify-content: space-between; gap: var(--sn-s-4); }
+.pb-auth-foot button { padding: 0; border: 0; background: none; color: var(--sn-fg-muted); font: inherit; font-size: var(--sn-text-sm); cursor: pointer; }
+.pb-auth-foot button:hover { color: var(--sn-fg); text-decoration: underline; text-underline-offset: 3px; }

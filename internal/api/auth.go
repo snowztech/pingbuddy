@@ -249,3 +249,15 @@ func checkPassword(password, encoded string) bool {
 	got, err := pbkdf2.Key(sha256.New, password, salt, iterations, len(want))
 	return err == nil && subtle.ConstantTimeCompare(got, want) == 1
 }
+
+// ResetPassword is for whoever forgot their password: it sets a random one,
+// signs out every browser and returns the email and the new password.
+func ResetPassword(ctx context.Context, db *store.Store) (email, password string, err error) {
+	password = rand.Text()
+	hash, err := hashPassword(password)
+	if err != nil {
+		return "", "", err
+	}
+	email, err = db.ResetPassword(ctx, hash)
+	return email, password, err
+}

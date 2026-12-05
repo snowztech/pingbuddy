@@ -4,11 +4,15 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
+	"os"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -442,5 +446,62 @@ func TestChangePassword(t *testing.T) {
 	}
 	if code := newClient(t, c.base).do("POST", "/api/login", credentials{"me@example.com", "battery staple"}, nil); code != 200 {
 		t.Fatalf("login with the new password: got %d", code)
+	}
+}
+
+func TestResetPassword(t *testing.T) {
+	c, db := startServer(t)
+	if _, _, err := ResetPassword(context.Background(), db); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("before setup: err = %v, want ErrNotFound", err)
+	}
+	c.do("POST", "/api/setup", credentials{"me@example.com", "correct horse"}, nil)
+
+	email, password, err := ResetPassword(context.Background(), db)
+	if err != nil || email != "me@example.com" || len(password) < 20 {
+		t.Fatalf("reset: %q %q %v", email, password, err)
+	}
+	if code := c.do("GET", "/api/me", nil, nil); code != 401 {
+		t.Fatalf("old session after reset: got %d, want 401", code)
+	}
+	if code := c.do("POST", "/api/login", credentials{"me@example.com", "correct horse"}, nil); code != 401 {
+		t.Fatalf("old password: got %d, want 401", code)
+	}
+	if code := c.do("POST", "/api/login", credentials{"me@example.com", password}, nil); code != 200 {
+		t.Fatalf("new password: got %d, want 200", code)
+	}
+}
+
+func TestResetPasswordFromTheSignInPage(t *testing.T) {
+	c, _ := startServer(t)
+	c.do("POST", "/api/setup", credentials{"me@example.com", "correct horse"}, nil)
+	var logs bytes.Buffer
+	log.SetOutput(&logs)
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+
+	if code := c.do("POST", "/api/password-reset", map[string]string{"email": "nobody@example.com"}, nil); code != 204 || logs.Len() != 0 {
+		t.Fatalf("unknown email: got %d and logged %q, want 204 and nothing", code, logs.String())
+	}
+	if code := c.do("POST", "/api/password-reset", map[string]string{"email": "Me@example.com"}, nil); code != 204 {
+		t.Fatalf("request: got %d, want 204", code)
+	}
+	m := regexp.MustCompile(`code for me@example.com: (\w{5}-\w{5})`).FindStringSubmatch(logs.String())
+	if m == nil {
+		t.Fatalf("no code in the log: %q", logs.String())
+	}
+	reset := newClient(t, c.base)
+	if code := reset.do("POST", "/api/password-reset/confirm", map[string]string{"code": "AAAAA-AAAAA", "password": "battery staple"}, nil); code != 400 {
+		t.Fatalf("wrong code: got %d, want 400", code)
+	}
+	if code := reset.do("POST", "/api/password-reset/confirm", map[string]string{"code": strings.ToLower(m[1]), "password": "battery staple"}, nil); code != 200 {
+		t.Fatalf("right code: got %d, want 200", code)
+	}
+	if code := reset.do("GET", "/api/me", nil, nil); code != 200 {
+		t.Fatalf("after reset: got %d, want signed in", code)
+	}
+	if code := c.do("GET", "/api/me", nil, nil); code != 401 {
+		t.Fatalf("old session: got %d, want signed out", code)
+	}
+	if code := reset.do("POST", "/api/password-reset/confirm", map[string]string{"code": m[1], "password": "another one"}, nil); code != 400 {
+		t.Fatalf("code used twice: got %d, want 400", code)
 	}
 }

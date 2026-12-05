@@ -6,6 +6,7 @@ Notable changes to PingBuddy. The format follows [Keep a Changelog](https://keep
 
 ### Added
 
+- Forgot password? on the sign-in page: a one-time code by email, or from PingBuddy's log when email isn't set up. `pingbuddy reset-password` on the server works too.
 - A job that fails sends an alert to every channel, and another when it works again.
 - README shows how to send email alerts through Resend, or any SMTP service.
 - The dashboard: monitors with 90-day history and a 24-hour response chart, scheduled jobs with their run history, and alert channels you can test. Light and dark, works on a phone, built into the binary.
