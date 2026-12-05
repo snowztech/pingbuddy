@@ -57,7 +57,7 @@ function Dashboard() {
 const nav = [
   { to: "/", label: "Monitors", match: (p: string) => p === "/" || p.startsWith("/monitors") },
   { to: "/jobs", label: "Jobs", match: (p: string) => p.startsWith("/jobs") },
-  { to: "/status-pages", label: "Status pages", match: (p: string) => p.startsWith("/status-pages") },
+  { to: "/status-pages", label: "Status", match: (p: string) => p.startsWith("/status-pages") },
 ];
 
 function Shell({ email, version, onSignOut }: { email: string; version?: string; onSignOut: () => void }) {

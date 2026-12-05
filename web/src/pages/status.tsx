@@ -1,21 +1,21 @@
-import { useEffect, useState } from "react";
-import { Pulse } from "@snowztech/ui";
-import { Segmented } from "@snowztech/ui/client";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { CheckIcon } from "@snowztech/ui";
 import { useApi, type StatusPage as Page } from "../api";
 import { DayBars } from "../charts";
 import { relative, stateColor, stateLabel } from "../format";
 import { Loading, LoadError } from "../ui";
 
-const ranges = [
-  { value: "7", label: "7 days" },
-  { value: "30", label: "30 days" },
-  { value: "90", label: "90 days" },
-] as const;
+// Fewer days on smaller screens, so the bars stay thin and readable everywhere.
+const days = () => (matchMedia("(max-width: 560px)").matches ? 30 : matchMedia("(max-width: 820px)").matches ? 60 : 90);
+const onResize = (fn: () => void) => {
+  addEventListener("resize", fn);
+  return () => removeEventListener("resize", fn);
+};
 
-/** The public page: no sign-in, no app chrome, only what was picked in Settings. */
+/** The public page: no sign-in, no app chrome, only what was picked for it. */
 export function StatusPage({ slug }: { slug: string }) {
   const { data, error, reload } = useApi<Page>(slug ? `/status/${slug}` : "/status", 60_000);
-  const [range, setRange] = useState<"7" | "30" | "90">("90");
+  const count = useSyncExternalStore(onResize, days);
   const [updated, setUpdated] = useState(new Date());
 
   useEffect(() => {
@@ -55,40 +55,42 @@ export function StatusPage({ slug }: { slug: string }) {
           ) : (
             <>
               <div className="pb-status-banner" data-tone={down.length ? "down" : "up"}>
-                <Pulse size={12} color={down.length ? "var(--sn-danger)" : "var(--sn-success)"} />
-                <div>
-                  <b>{headline}</b>
-                  <span>Updated {relative(updated)}</span>
-                </div>
+                <span className="pb-status-icon" aria-hidden="true">{down.length ? "!" : <CheckIcon size={16} />}</span>
+                <b>{headline}</b>
+                <span className="pb-status-updated">Updated {relative(updated)}</span>
               </div>
 
-              <div className="pb-status-bar">
-                <h2>Uptime</h2>
-                <Segmented<"7" | "30" | "90"> label="Range" options={[...ranges]} value={range} onChange={setRange} />
-              </div>
-
-              <div className="pb-status-list">
+              <section className="pb-status-card">
                 {data.monitors.map((m, i) => (
-                  <section key={i} className="pb-panel">
+                  <div key={i} className="pb-status-row">
                     <DayBars
                       days={m.days}
-                      count={Number(range)}
+                      count={count}
+                      foot={false}
                       title={
                         <span className="pb-status-name">
-                          <Pulse color={stateColor[m.status]} />
+                          <span className="pb-status-dot" style={{ background: stateColor[m.status] }} />
                           {m.name}
-                          {m.status !== "up" && <small>{stateLabel[m.status]}</small>}
+                          {m.status !== "up" && <small data-tone={m.status}>{stateLabel[m.status]}</small>}
                         </span>
                       }
                     />
-                  </section>
+                  </div>
                 ))}
-              </div>
+                <div className="pb-chart-foot pb-status-axis">
+                  <span>{count} days ago</span>
+                  <span>Today</span>
+                </div>
+              </section>
             </>
           )}
 
           <footer className="pb-status-foot">
-            Powered by <a href="https://github.com/snowztech/pingbuddy" target="_blank" rel="noopener">PingBuddy</a>
+            <a href="https://github.com/snowztech/pingbuddy" target="_blank" rel="noopener">
+              <img src="/logo-dark.svg" alt="" className="pb-only-dark" />
+              <img src="/logo-light.svg" alt="" className="pb-only-light" />
+              Powered by PingBuddy
+            </a>
           </footer>
         </>
       )}

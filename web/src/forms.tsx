@@ -309,6 +309,7 @@ export function StatusPageDialog({ open, page, monitors, start, onClose, onSaved
 
       <Field label="Monitors" hint={picked.length ? "Name them the way visitors know them, like API or Website." : undefined}>
         <div className="pb-picked">
+          {picked.length > 0 && <div className="pb-picked-list">
           {picked.map((p, i) => {
             const m = byID.get(p.monitor_id);
             if (!m) return null;
@@ -328,6 +329,7 @@ export function StatusPageDialog({ open, page, monitors, start, onClose, onSaved
               </div>
             );
           })}
+          </div>}
           {rest.length > 0 && (
             <Select
               aria-label="Add a monitor"
