@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -257,5 +258,42 @@ func TestPasswordHash(t *testing.T) {
 	}
 	if !checkPassword("correct horse", hash) || checkPassword("wrong horse", hash) || checkPassword("correct horse", "") {
 		t.Fatal("hash doesn't round-trip")
+	}
+}
+
+func TestData(t *testing.T) {
+	c, _ := startServer(t)
+	if code := c.do("GET", "/api/data/backup", nil, nil); code != 401 {
+		t.Fatalf("backup signed out: got %d, want 401", code)
+	}
+	c.do("POST", "/api/setup", credentials{"me@example.com", "correct horse"}, nil)
+
+	var info struct {
+		RetentionDays int    `json:"retention_days"`
+		Dir           string `json:"dir"`
+		SizeBytes     int64  `json:"size_bytes"`
+	}
+	if code := c.do("GET", "/api/data", nil, &info); code != 200 || info.RetentionDays != 90 || info.Dir == "" || info.SizeBytes == 0 {
+		t.Fatalf("GET /api/data: %d %+v", code, info)
+	}
+	if code := c.do("PUT", "/api/data", map[string]int{"retention_days": 3}, nil); code != 400 {
+		t.Fatalf("3 days: got %d, want 400", code)
+	}
+	if code := c.do("PUT", "/api/data", map[string]int{"retention_days": 30}, &info); code != 200 || info.RetentionDays != 30 {
+		t.Fatalf("30 days: %d %+v", code, info)
+	}
+
+	resp, err := c.http.Get(c.base + "/api/data/backup")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	head := make([]byte, 16)
+	io.ReadFull(resp.Body, head)
+	if resp.StatusCode != 200 || string(head) != "SQLite format 3\x00" {
+		t.Fatalf("backup: %d, starts with %q", resp.StatusCode, head)
+	}
+	if cd := resp.Header.Get("Content-Disposition"); !strings.Contains(cd, "pingbuddy-") {
+		t.Fatalf("backup filename header %q", cd)
 	}
 }

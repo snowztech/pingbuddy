@@ -66,7 +66,7 @@ Small scope, done well.
 **Run it for real**
 - [ ] REST API with personal tokens, so a deploy script can pause checks while it ships.
 - [ ] Optional `pingbuddy.yaml` to declare monitors and jobs in git. The UI shows them as read-only.
-- [ ] **Your data.** History retention (90 days by default, changed in Settings), a Data screen with the database size and oldest check, and a one-click backup of the SQLite file. The data folder stays `DATA_DIR`.
+- [x] **Your data.** History retention (90 days by default, changed in Settings), a Data screen with the database size and oldest check, and a one-click backup of the SQLite file. The data folder stays `DATA_DIR`.
 - [ ] Export and import of all settings as JSON.
 - [ ] Watch the watcher: PingBuddy can ping an outside heartbeat URL every minute, so you know if PingBuddy itself goes down.
 

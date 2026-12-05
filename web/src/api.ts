@@ -110,3 +110,12 @@ export function useApi<T>(path: string, refresh = 30_000) {
 
   return { data, error, reload: load };
 }
+
+export interface DataInfo {
+  dir: string;
+  size_bytes: number;
+  checks: number;
+  job_runs: number;
+  oldest_check: string | null;
+  retention_days: number;
+}

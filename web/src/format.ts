@@ -103,3 +103,16 @@ export function withScheme(url: string) {
   const u = url.trim();
   return u && !/^https?:\/\//i.test(u) ? `https://${u}` : u;
 }
+
+/** 840 KB, 12.4 MB, 1.2 GB. */
+export function bytes(n: number) {
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  let i = 0;
+  while (n >= 1024 && i < units.length - 1) {
+    n /= 1024;
+    i++;
+  }
+  return `${i === 0 || n >= 100 ? Math.round(n) : n.toFixed(1)} ${units[i]}`;
+}
+
+export const count = (n: number) => n.toLocaleString();

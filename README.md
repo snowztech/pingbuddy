@@ -55,6 +55,14 @@ Everything has a default, so none of these are needed to start.
 | `SMTP_USERNAME`, `SMTP_PASSWORD` | | SMTP login. |
 | `SMTP_FROM` | | Address alerts are sent from. |
 
+## Your data
+
+Everything PingBuddy knows is in one SQLite file, `pingbuddy.db` in `DATA_DIR`. Settings → Data shows how big it is and how far back it goes.
+
+- **History** is kept for 90 days by default. Pick 7 days to a year in Settings. Older checks and job runs are deleted every hour.
+- **Backup:** Settings → Download backup gives you a copy that's safe to take while PingBuddy runs. Copying the folder by hand works too, but only while PingBuddy is stopped.
+- **Restore:** stop PingBuddy, put the backup in `DATA_DIR` as `pingbuddy.db`, and start it again.
+
 ## Build from source
 
 You need Go 1.26 or later and Node 24 for the dashboard.

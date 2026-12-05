@@ -56,6 +56,7 @@ func run() error {
 	var wg sync.WaitGroup
 	wg.Go(func() { monitor.New(db, alerter(db, smtp), userAgent).Run(ctx) })
 	wg.Go(func() { jobs.New(db, userAgent).Run(ctx) })
+	wg.Go(func() { prune(ctx, db) })
 
 	srv := &http.Server{Addr: ":" + envOr("PORT", "8080"), Handler: routes(api.New(db, smtp).Handler())}
 	go func() {
@@ -110,4 +111,29 @@ func routes(apiHandler http.Handler) http.Handler {
 	mux.Handle("/healthz", apiHandler)
 	mux.Handle("/", web.Handler())
 	return mux
+}
+
+// prune deletes history older than the retention setting, now and every hour,
+// so the database stays the size the user picked.
+func prune(ctx context.Context, db *store.Store) {
+	tick := time.NewTicker(time.Hour)
+	defer tick.Stop()
+	for {
+		days, err := db.RetentionDays(ctx)
+		if err == nil {
+			var n int64
+			n, err = db.Prune(ctx, time.Now().AddDate(0, 0, -days))
+			if n > 0 {
+				log.Printf("prune: removed %d rows older than %d days", n, days)
+			}
+		}
+		if err != nil && ctx.Err() == nil {
+			log.Printf("prune: %v", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+		}
+	}
 }

@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { Button, IconButton } from "@snowztech/ui";
+import { Button, Field, IconButton, Select } from "@snowztech/ui";
 import { TrashIcon } from "@snowztech/ui";
 import { toast } from "@snowztech/ui/client";
-import { api, useApi, type Channel, type ChannelKind } from "../api";
+import { api, useApi, type Channel, type ChannelKind, type DataInfo } from "../api";
+import { bytes, count, dateTime } from "../format";
 import { ChannelDialog, ChannelMark, channelNames as names } from "../forms";
-import { Confirm, Loading, LoadError, PageHeader } from "../ui";
+import { Confirm, Loading, LoadError, PageHeader, Stat } from "../ui";
 
 const kinds: ChannelKind[] = ["email", "discord", "slack", "webhook"];
 
@@ -84,6 +85,8 @@ export function SettingsPage() {
         )}
       </section>
 
+      <DataPanel />
+
       <ChannelDialog
         open={adding}
         start={start}
@@ -105,5 +108,83 @@ export function SettingsPage() {
         PingBuddy stops sending alerts to {removing && shown(removing)}.
       </Confirm>
     </>
+  );
+}
+
+const keepFor = [
+  { days: 7, label: "7 days" },
+  { days: 30, label: "30 days" },
+  { days: 90, label: "90 days" },
+  { days: 180, label: "6 months" },
+  { days: 365, label: "1 year" },
+];
+
+function DataPanel() {
+  const { data, error, reload } = useApi<DataInfo>("/data", 60_000);
+  const [shorter, setShorter] = useState<number>();
+
+  async function save(days: number) {
+    await api("PUT", "/data", { retention_days: days });
+    reload();
+    toast(`History is kept for ${label(days)}`, { tone: "success" });
+  }
+  const label = (days: number) => keepFor.find((k) => k.days === days)?.label ?? `${days} days`;
+  const options = data && !keepFor.some((k) => k.days === data.retention_days)
+    ? [...keepFor, { days: data.retention_days, label: label(data.retention_days) }].sort((a, b) => a.days - b.days)
+    : keepFor;
+
+  return (
+    <section className="pb-panel">
+      <div className="pb-panel-head">
+        <div>
+          <h2>Data</h2>
+          <p className="pb-muted">Everything lives in one SQLite file on your server.</p>
+        </div>
+        <Button href="/api/data/backup" download>Download backup</Button>
+      </div>
+
+      {error && !data && <LoadError error={error} retry={reload} />}
+      {!data && !error && <Loading rows={1} />}
+      {data && (
+        <div className="pb-form">
+          <div className="pb-stats">
+            <Stat label="Database" value={bytes(data.size_bytes)} />
+            <Stat label="Checks" value={count(data.checks)} />
+            <Stat label="Job runs" value={count(data.job_runs)} />
+          </div>
+
+          <Field label="Keep history for" htmlFor="d-keep" hint={data.oldest_check ? `Oldest check: ${dateTime(data.oldest_check)}` : "No checks yet."}>
+            <Select
+              id="d-keep"
+              value={data.retention_days}
+              onChange={(e) => {
+                const days = Number(e.target.value);
+                if (days < data.retention_days) setShorter(days);
+                else save(days);
+              }}
+            >
+              {options.map((k) => <option key={k.days} value={k.days}>{k.label}</option>)}
+            </Select>
+          </Field>
+
+          <Field label="Location" hint="Set with DATA_DIR. To restore, stop PingBuddy, put a backup here as pingbuddy.db, and start it again.">
+            <code className="pb-path">{data.dir}</code>
+          </Field>
+        </div>
+      )}
+
+      <Confirm
+        open={shorter != null}
+        title={`Keep only ${shorter != null ? label(shorter) : ""}?`}
+        action="Delete older history"
+        onClose={() => setShorter(undefined)}
+        onConfirm={async () => {
+          await save(shorter!);
+          setShorter(undefined);
+        }}
+      >
+        Checks and job runs older than that are deleted within the hour. Download a backup first if you might want them.
+      </Confirm>
+    </section>
   );
 }
