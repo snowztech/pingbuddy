@@ -1,7 +1,7 @@
-FROM golang:1.24-alpine AS builder
+FROM golang:1.26-alpine AS builder
 ARG VERSION=dev
 WORKDIR /src
-COPY go.mod ./
+COPY go.mod go.sum ./
 RUN go mod download
 COPY . ./
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o /out/pingbuddy .
@@ -15,6 +15,7 @@ RUN apk add --no-cache ca-certificates tzdata \
 
 COPY --from=builder /out/pingbuddy /usr/local/bin/pingbuddy
 
+ENV DATA_DIR=/data
 USER pingbuddy
 VOLUME /data
 EXPOSE 8080

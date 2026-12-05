@@ -6,7 +6,7 @@ PingBuddy should stay easy to use and never confusing. Good defaults beat new se
 
 ## Run it
 
-You need Go 1.24 or later.
+You need Go 1.26 or later.
 
 ```sh
 git clone https://github.com/<you>/pingbuddy && cd pingbuddy
