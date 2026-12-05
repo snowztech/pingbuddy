@@ -94,6 +94,21 @@ export const schedules = [
   { value: "0 0 * * 1", label: "Every Monday at midnight" },
 ];
 
+export const graces = [
+  { value: 5, label: "5 minutes" },
+  { value: 15, label: "15 minutes" },
+  { value: 60, label: "1 hour" },
+  { value: 360, label: "6 hours" },
+  { value: 1440, label: "1 day" },
+];
+
+export const jobName = (j: { token: string; name: string; url: string }) => (j.token ? j.name : siteName(j.url));
+
+/** When a heartbeat's next ping should come, before its grace time. */
+export const pingExpected = (j: { next_run: string; grace_minutes: number }) => new Date(new Date(j.next_run).getTime() - j.grace_minutes * 60_000);
+
+export const pingCommand = (token: string) => `curl -fsS -m 10 --retry 3 ${location.origin}/ping/${token}`;
+
 export function scheduleLabel(cron: string) {
   return schedules.find((s) => s.value === cron)?.label ?? cron;
 }

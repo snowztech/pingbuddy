@@ -2,7 +2,7 @@ import { useEffect, useId, useState, type ReactNode } from "react";
 import { Button, DiscordLogo, Field, Input, MailIcon, Select, SlackLogo, Switch, Textarea, WebhookIcon } from "@snowztech/ui";
 import { Dialog, Segmented, toast } from "@snowztech/ui/client";
 import { api, useApi, type Channel, type ChannelKind, type Job, type Monitor, type StatusPageConfig } from "./api";
-import { intervals, schedules, withScheme } from "./format";
+import { graces, intervals, schedules, withScheme } from "./format";
 import { navigate } from "./router";
 
 /** A dialog around one form: Enter submits, the server's error shows inline, Cancel closes. */
@@ -177,20 +177,27 @@ export function JobDialog({ open, job, onClose, onSaved }: {
   onClose: () => void;
   onSaved: (j: Job) => void;
 }) {
+  const [kind, setKind] = useState<"call" | "heartbeat">("call");
+  const [name, setName] = useState("");
+  const [grace, setGrace] = useState(60);
   const [url, setUrl] = useState("");
   const [method, setMethod] = useState<Job["method"]>("GET");
   const [body, setBody] = useState("");
   const [headers, setHeaders] = useState("");
   const [preset, setPreset] = useState(schedules[1].value);
   const [cron, setCron] = useState("");
+  const heartbeat = kind === "heartbeat";
   useEffect(() => {
     if (!open) return;
+    setKind(job?.token ? "heartbeat" : "call");
+    setName(job?.name ?? "");
+    setGrace(job?.grace_minutes || 60);
     setUrl(job?.url ?? "");
     setMethod(job?.method ?? "GET");
     setBody(job?.body ?? "");
     setHeaders(job?.headers ?? "");
-    // The dialog focuses its first control, the method. Typing the URL comes first.
-    requestAnimationFrame(() => document.getElementById("j-url")?.focus());
+    // The dialog focuses its first control. Typing the URL or the name comes first.
+    requestAnimationFrame(() => document.getElementById(job?.token ? "j-name" : "j-url")?.focus());
     const known = !job || schedules.some((s) => s.value === job.schedule);
     setPreset(known ? job?.schedule ?? schedules[1].value : "custom");
     setCron(known ? "" : job!.schedule);
@@ -200,13 +207,34 @@ export function JobDialog({ open, job, onClose, onSaved }: {
     <FormDialog
       open={open}
       onClose={onClose}
-      title={job ? "Edit job" : "Schedule a job"}
-      submit={job ? "Save" : "Schedule"}
+      title={job ? (heartbeat ? "Edit heartbeat" : "Edit job") : "Add a job"}
+      submit={job ? "Save" : heartbeat ? "Add heartbeat" : "Schedule"}
       onSubmit={async () => {
-        const input = { url: withScheme(url), method, body: method === "POST" ? body : "", headers, schedule: preset === "custom" ? cron.trim() : preset, enabled: job?.enabled ?? true };
+        const schedule = preset === "custom" ? cron.trim() : preset;
+        const enabled = job?.enabled ?? true;
+        const input = heartbeat
+          ? { kind, name, schedule, grace_minutes: grace, enabled }
+          : { kind, url: withScheme(url), method, body: method === "POST" ? body : "", headers, schedule, enabled };
         onSaved(job ? await api<Job>("PUT", `/jobs/${job.id}`, input) : await api<Job>("POST", "/jobs", input));
       }}
     >
+      {!job && (
+        <Segmented<"call" | "heartbeat">
+          label="Kind of job"
+          options={[{ value: "call", label: "Call a URL" }, { value: "heartbeat", label: "Wait for a ping" }]}
+          value={kind}
+          onChange={(v) => {
+            setKind(v);
+            // Most cron jobs worth watching run daily, like backups.
+            setPreset(v === "heartbeat" ? "0 0 * * *" : schedules[1].value);
+            requestAnimationFrame(() => document.getElementById(v === "heartbeat" ? "j-name" : "j-url")?.focus()); }}
+        />
+      )}
+      {heartbeat ? (
+        <Field label="Name" htmlFor="j-name" hint="Your job pings PingBuddy each time it works.">
+          <Input id="j-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Nightly backup" maxLength={60} autoComplete="off" required />
+        </Field>
+      ) : <>
       <Field label="URL to call" htmlFor="j-url" hint="Any status below 400 is a success.">
         <div className="pb-request">
           <Select aria-label="Method" value={method} onChange={(e) => setMethod(e.target.value as Job["method"])}>
@@ -230,7 +258,8 @@ export function JobDialog({ open, job, onClose, onSaved }: {
           </div>
         </div>
       </details>
-      <Field label="Run" htmlFor="j-when" hint="A failed run alerts every channel, and so does the next one that works.">
+      </>}
+      <Field label={heartbeat ? "Runs" : "Run"} htmlFor="j-when" hint={heartbeat ? "The same schedule as the job. A missed ping alerts every channel." : "A failed run alerts every channel, and so does the next one that works."}>
         <Select id="j-when" value={preset} onChange={(e) => setPreset(e.target.value)}>
           {schedules.map((s) => <option key={s.value} value={s.value}>{s.label.toLowerCase()}</option>)}
           <option value="custom">on a custom schedule…</option>
@@ -239,6 +268,14 @@ export function JobDialog({ open, job, onClose, onSaved }: {
       {preset === "custom" && (
         <Field label="Cron expression" htmlFor="j-cron" hint="minute · hour · day · month · weekday, in server time">
           <Input id="j-cron" className="pb-mono" value={cron} onChange={(e) => setCron(e.target.value)} placeholder="30 2 * * *" autoComplete="off" spellCheck={false} required />
+        </Field>
+      )}
+      {heartbeat && (
+        <Field label="Late after" htmlFor="j-grace" hint="How long a run can take before its ping counts as missed.">
+          <Select id="j-grace" value={grace} onChange={(e) => setGrace(Number(e.target.value))}>
+            {graces.map((g) => <option key={g.value} value={g.value}>{g.label}</option>)}
+            {!graces.some((g) => g.value === grace) && <option value={grace}>{grace} minutes</option>}
+          </Select>
         </Field>
       )}
     </FormDialog>

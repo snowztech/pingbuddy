@@ -97,3 +97,43 @@ func TestAlertsOncePerFailingStreak(t *testing.T) {
 		t.Fatalf("alerts = %q, want %q", got, want)
 	}
 }
+
+func TestHeartbeat(t *testing.T) {
+	db, err := store.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	ctx := context.Background()
+	id, err := db.AddJob(ctx, store.Job{Name: "Nightly backup", Token: "abc123", Schedule: "0 3 * * *", GraceMinutes: 60, Enabled: true, NextRun: time.Now()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	r := New(db, func(_ context.Context, a notify.Alert) { got = append(got, a.Title()) }, "test")
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /ping/{token}", r.Ping)
+	ping := func(token string) int {
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, httptest.NewRequest("GET", "/ping/"+token, nil))
+		return w.Code
+	}
+
+	if code := ping("nope"); code != 404 {
+		t.Fatalf("unknown token: got %d, want 404", code)
+	}
+	job, _ := db.GetJob(ctx, id)
+	r.runAndRecord(ctx, job) // the deadline passed without a ping: alert
+	r.runAndRecord(ctx, job) // still no ping: quiet
+	if code := ping("abc123"); code != 200 {
+		t.Fatalf("ping: got %d, want 200", code)
+	}
+	job, _ = db.GetJob(ctx, id)
+	if !job.LastRun.OK || job.NextRun.Before(time.Now().Add(time.Hour)) {
+		t.Fatalf("after a ping: last run %+v, next %v, want ok and the next deadline an hour past 3:00", job.LastRun, job.NextRun)
+	}
+	want := []string{"Job Nightly backup failed", "Job Nightly backup works again"}
+	if strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Fatalf("alerts = %q, want %q", got, want)
+	}
+}

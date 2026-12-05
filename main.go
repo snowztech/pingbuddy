@@ -142,10 +142,11 @@ func run() error {
 
 	var wg sync.WaitGroup
 	wg.Go(func() { monitor.New(db, alerter(db, mail), userAgent).Run(ctx) })
-	wg.Go(func() { jobs.New(db, alerter(db, mail), userAgent).Run(ctx) })
+	runner := jobs.New(db, alerter(db, mail), userAgent)
+	wg.Go(func() { runner.Run(ctx) })
 	wg.Go(func() { prune(ctx, db) })
 
-	srv := &http.Server{Addr: ":" + envOr("PORT", "8080"), Handler: routes(api.New(db, mail, version).Handler())}
+	srv := &http.Server{Addr: ":" + envOr("PORT", "8080"), Handler: routes(api.New(db, mail, version).Handler(), runner.Ping)}
 	go func() {
 		<-ctx.Done()
 		shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -195,9 +196,12 @@ func envOr(key, fallback string) string {
 	return fallback
 }
 
-// routes sends /api and /healthz to the API and everything else to the dashboard.
-func routes(apiHandler http.Handler) http.Handler {
+// routes sends /api and /healthz to the API, heartbeat pings to ping, and
+// everything else to the dashboard.
+func routes(apiHandler http.Handler, ping http.HandlerFunc) http.Handler {
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /ping/{token}", ping)
+	mux.HandleFunc("POST /ping/{token}", ping)
 	mux.Handle("/api/", apiHandler)
 	mux.Handle("/healthz", apiHandler)
 	mux.Handle("/", web.Handler())

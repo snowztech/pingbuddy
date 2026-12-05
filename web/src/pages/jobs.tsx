@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { Badge, Button, IconButton, Pulse, Switch } from "@snowztech/ui";
-import { Menu, toast } from "@snowztech/ui/client";
+import { CopyButton, Menu, toast } from "@snowztech/ui/client";
 import { api, useApi, type Job, type JobRun } from "../api";
 import { RunBars } from "../charts";
 import { JobDialog } from "../forms";
-import { dateTime, ms, relative, scheduleLabel, siteName } from "../format";
+import { dateTime, jobName, ms, pingCommand, pingExpected, relative, scheduleLabel } from "../format";
 import { Link, navigate } from "../router";
 import { Confirm, Dots, Loading, LoadError, PageHeader } from "../ui";
 
@@ -14,9 +14,13 @@ function jobColor(j: Job) {
 }
 
 async function setEnabled(j: Job, enabled: boolean) {
-  await api("PUT", `/jobs/${j.id}`, { url: j.url, method: j.method, body: j.body, headers: j.headers, schedule: j.schedule, enabled });
-  toast(enabled ? "Job on. It runs on its schedule." : "Job off. It won't run until you turn it back on.");
+  await api("PUT", `/jobs/${j.id}`, { url: j.url, method: j.method, body: j.body, headers: j.headers, schedule: j.schedule, name: j.name, grace_minutes: j.grace_minutes, enabled });
+  if (j.token) toast(enabled ? "Heartbeat on. A missed ping alerts again." : "Heartbeat off. Missed pings won't alert.");
+  else toast(enabled ? "Job on. It runs on its schedule." : "Job off. It won't run until you turn it back on.");
 }
+
+// when says what comes next: the next run, or the ping a heartbeat waits for.
+const when = (j: Job) => !j.enabled ? " · off" : j.token ? ` · ping expected ${relative(pingExpected(j))}` : ` · next ${relative(j.next_run)}`;
 
 export function JobsPage() {
   const { data: jobs, error, reload } = useApi<Job[]>("/jobs");
@@ -28,15 +32,15 @@ export function JobsPage() {
 
   return (
     <>
-      <PageHeader title="Jobs" action={jobs.length > 0 && <Button variant="primary" onClick={() => setAdding(true)}>Schedule job</Button>}>
-        {jobs.length > 0 && (failing ? `${failing} failed on the last run` : "URLs PingBuddy calls on a schedule, like a crontab you can see")}
+      <PageHeader title="Jobs" action={jobs.length > 0 && <Button variant="primary" onClick={() => setAdding(true)}>Add job</Button>}>
+        {jobs.length > 0 && (failing ? `${failing} failed or missed a ping` : "Scheduled work, and cron jobs that check in")}
       </PageHeader>
 
       {jobs.length === 0 ? (
         <div className="pb-empty">
-          <h2>Run something on a schedule</h2>
-          <p>Give PingBuddy a URL and a schedule. It calls the URL, keeps the history, and shows you when a run fails. Handy for cleanups, digests and syncs.</p>
-          <Button variant="primary" size="lg" onClick={() => setAdding(true)}>Schedule a job</Button>
+          <h2>Keep an eye on scheduled work</h2>
+          <p>PingBuddy can call a URL on a schedule, or wait for your cron jobs and backups to ping it. Either way, you hear about the run that failed or never came.</p>
+          <Button variant="primary" size="lg" onClick={() => setAdding(true)}>Add a job</Button>
         </div>
       ) : (
         <ul className="pb-list">
@@ -44,19 +48,19 @@ export function JobsPage() {
             <li key={j.id} className="pb-row">
               <Pulse color={jobColor(j)} />
               <span className="pb-row-main">
-                <Link to={`/jobs/${j.id}`} className="pb-row-title pb-stretch">{j.method === "POST" && <span className="pb-tag">POST</span>}{siteName(j.url)}</Link>
+                <Link to={`/jobs/${j.id}`} className="pb-row-title pb-stretch">{j.token ? <span className="pb-tag">PING</span> : j.method === "POST" && <span className="pb-tag">POST</span>}{jobName(j)}</Link>
                 <span className="pb-row-sub">
                   {scheduleLabel(j.schedule)}
-                  {j.enabled ? ` · next ${relative(j.next_run)}` : " · off"}
+                  {when(j)}
                 </span>
               </span>
               <span className="pb-row-num pb-hide-sm">
-                <b data-tone={j.last_run && !j.last_run.ok ? "danger" : undefined}>{j.last_run ? (j.last_run.status_code || "error") : "–"}</b>
-                <small>{j.last_run ? relative(j.last_run.at) : "not run yet"}</small>
+                <b data-tone={j.last_run && !j.last_run.ok ? "danger" : undefined}>{!j.last_run ? "–" : j.token ? (j.last_run.ok ? "ok" : "missed") : (j.last_run.status_code || "error")}</b>
+                <small>{j.last_run ? relative(j.last_run.at) : j.token ? "no ping yet" : "not run yet"}</small>
               </span>
               <Switch
                 className="pb-above"
-                aria-label={`Run ${siteName(j.url)} on schedule`}
+                aria-label={j.token ? `Watch ${j.name}` : `Run ${jobName(j)} on schedule`}
                 checked={j.enabled}
                 onChange={(e) => setEnabled(j, e.target.checked).then(reload)}
               />
@@ -65,7 +69,16 @@ export function JobsPage() {
         </ul>
       )}
 
-      <JobDialog open={adding} onClose={() => setAdding(false)} onSaved={() => { reload(); toast("Job scheduled", { tone: "success" }); }} />
+      <JobDialog
+        open={adding}
+        onClose={() => setAdding(false)}
+        onSaved={(j) => {
+          // A heartbeat is no use until its job pings, so show where the ping URL is.
+          if (j.token) return navigate(`/jobs/${j.id}`);
+          reload();
+          toast("Job scheduled", { tone: "success" });
+        }}
+      />
     </>
   );
 }
@@ -83,7 +96,7 @@ export function JobPage({ id }: { id: string }) {
     <>
       <Link to="/jobs" className="pb-back">← Jobs</Link>
       <PageHeader
-        title={<>{j.method === "POST" && <span className="pb-tag pb-tag-lg">POST</span>}{siteName(j.url)}</>}
+        title={<>{j.token ? <span className="pb-tag pb-tag-lg">PING</span> : j.method === "POST" && <span className="pb-tag pb-tag-lg">POST</span>}{jobName(j)}</>}
         action={
           <>
             <Switch label={j.enabled ? "On" : "Off"} checked={j.enabled} onChange={(e) => setEnabled(j, e.target.checked).then(reload)} />
@@ -96,19 +109,30 @@ export function JobPage({ id }: { id: string }) {
         }
       >
         <span className="pb-muted">
-          {scheduleLabel(j.schedule)} · <code>{j.schedule}</code>
-          {j.enabled ? ` · next run ${relative(j.next_run)}` : " · off"}
+          {scheduleLabel(j.schedule) !== j.schedule && <>{scheduleLabel(j.schedule)} · </>}<code>{j.schedule}</code>
+          {when(j)}
         </span>
       </PageHeader>
+
+      {j.token && (
+        <section className="pb-panel">
+          <div className="pb-panel-title"><h2>Ping URL</h2></div>
+          <p className="pb-muted">Add this to the end of the job's line in your crontab, after <code>&&</code>, so it pings only when the job works.</p>
+          <div className="pb-ping">
+            <code>{pingCommand(j.token)}</code>
+            <CopyButton value={pingCommand(j.token)} size={14} />
+          </div>
+        </section>
+      )}
 
       <section className="pb-panel">
         {runs && runs.length === 0 && (
           <>
-            <div className="pb-panel-title"><h2>Runs</h2></div>
-            <p className="pb-muted">No runs yet. The first one is {relative(j.next_run)}.</p>
+            <div className="pb-panel-title"><h2>{j.token ? "Check-ins" : "Runs"}</h2></div>
+            <p className="pb-muted">{j.token ? `No ping yet. The first one is expected ${relative(pingExpected(j))}.` : `No runs yet. The first one is ${relative(j.next_run)}.`}</p>
           </>
         )}
-        {runs && runs.length > 0 && <RunBars runs={runs} />}
+        {runs && runs.length > 0 && <RunBars runs={runs} pings={!!j.token} />}
       </section>
 
       {runs && runs.length > 0 && (
@@ -117,15 +141,19 @@ export function JobPage({ id }: { id: string }) {
           <div className="sn-table-wrap">
             <table className="sn-table">
               <thead>
-                <tr><th>When</th><th>Result</th><th className="sn-num">Status</th><th className="sn-num">Took</th></tr>
+                <tr><th>When</th><th>Result</th>{!j.token && <><th className="sn-num">Status</th><th className="sn-num">Took</th></>}</tr>
               </thead>
               <tbody>
                 {runs.map((r) => (
                   <tr key={r.at}>
                     <td>{dateTime(r.at)}</td>
-                    <td>{r.ok ? <Badge variant="success">ok</Badge> : <><Badge variant="danger">failed</Badge> <span className="pb-muted">{r.error}</span></>}</td>
-                    <td className="sn-num">{r.status_code || "–"}</td>
-                    <td className="sn-num">{ms(r.response_ms)}</td>
+                    {j.token ? (
+                      <td>{r.ok ? <Badge variant="success">pinged</Badge> : <Badge variant="danger">missed</Badge>}</td>
+                    ) : <>
+                      <td>{r.ok ? <Badge variant="success">ok</Badge> : <><Badge variant="danger">failed</Badge> <span className="pb-muted">{r.error}</span></>}</td>
+                      <td className="sn-num">{r.status_code || "–"}</td>
+                      <td className="sn-num">{ms(r.response_ms)}</td>
+                    </>}
                   </tr>
                 ))}
               </tbody>
@@ -137,16 +165,16 @@ export function JobPage({ id }: { id: string }) {
       <JobDialog open={editing} job={j} onClose={() => setEditing(false)} onSaved={() => { reload(); toast("Saved"); }} />
       <Confirm
         open={deleting}
-        title="Delete this job?"
-        action="Delete job"
+        title={j.token ? "Delete this heartbeat?" : "Delete this job?"}
+        action={j.token ? "Delete heartbeat" : "Delete job"}
         onClose={() => setDeleting(false)}
         onConfirm={async () => {
           await api("DELETE", `/jobs/${id}`);
-          toast("Job deleted");
+          toast(j.token ? "Heartbeat deleted" : "Job deleted");
           navigate("/jobs");
         }}
       >
-        It stops running and its history goes with it.
+        {j.token ? "Its ping URL stops working and its history goes with it." : "It stops running and its history goes with it."}
       </Confirm>
     </>
   );
