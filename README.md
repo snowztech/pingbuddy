@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/logo.svg" width="128" alt="Buddy, the PingBuddy mascot: a smiling face inside a ring, with an antenna sending green pings">
+</p>
+
 <h1 align="center">PingBuddy</h1>
 
 <p align="center">Uptime checks and scheduled jobs for your side projects, from one binary on your own server.</p>
