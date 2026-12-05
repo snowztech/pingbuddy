@@ -12,6 +12,9 @@ export function MonitorsPage() {
   const { data: monitors, error, reload } = useApi<Monitor[]>("/monitors");
   const { data: channels } = useApi<Channel[]>("/channels", 0);
   const [adding, setAdding] = useState(false);
+  // Kept here, not in QuickAdd: the first site moves the input from the empty
+  // state to the header, and URLs that failed must survive the move.
+  const quick = { text: useState(""), error: useState("") };
 
   const down = monitors?.filter((m) => monitorState(m) === "down").length ?? 0;
   const up = monitors?.filter((m) => monitorState(m) === "up").length ?? 0;
@@ -24,16 +27,17 @@ export function MonitorsPage() {
 
   const watched = monitors.filter((m) => !m.paused && m.uptime.day != null);
   const avg = watched.length ? watched.reduce((n, m) => n + m.uptime.day!, 0) / watched.length : null;
-  const added = (m: Monitor) => {
+  const added = (m: Monitor | Monitor[]) => {
+    const list = Array.isArray(m) ? m : [m];
     reload();
-    toast(`Watching ${siteName(m.url)}`, { tone: "success" });
+    toast(list.length === 1 ? `Watching ${siteName(list[0].url)}` : `Watching ${list.length} sites`, { tone: "success" });
   };
 
   return (
     <>
       <PageHeader
         title="Monitors"
-        action={monitors.length > 0 && <QuickAdd onAdded={added} onMore={() => setAdding(true)} />}
+        action={monitors.length > 0 && <QuickAdd {...quick} onAdded={added} onMore={() => setAdding(true)} />}
       >
         {monitors.length > 0 && (down ? `${down} of ${monitors.length} down right now` : "Everything is up")}
       </PageHeader>
@@ -49,8 +53,8 @@ export function MonitorsPage() {
           <img src="/logo-dark.svg" alt="" className="pb-empty-logo pb-only-dark" />
           <img src="/logo-light.svg" alt="" className="pb-empty-logo pb-only-light" />
           <h2>Watch your first site</h2>
-          <p>Paste a URL. PingBuddy checks it every 5 minutes and tells you when it stops answering.</p>
-          <QuickAdd onAdded={added} onMore={() => setAdding(true)} big />
+          <p>Paste a URL, or several at once. PingBuddy checks them every 5 minutes and tells you when one stops answering.</p>
+          <QuickAdd {...quick} onAdded={added} onMore={() => setAdding(true)} big />
         </div>
       ) : (
         <>
@@ -71,31 +75,53 @@ export function MonitorsPage() {
 }
 
 /** One field and Enter: the fastest way to watch a site. Options live behind "More". */
-function QuickAdd({ onAdded, onMore, big }: { onAdded: (m: Monitor) => void; onMore: () => void; big?: boolean }) {
-  const [url, setUrl] = useState("");
+// urls splits what someone typed or pasted into one URL per site.
+const urls = (text: string) => text.split(/[\s,]+/).filter(Boolean);
+
+type Pair = [string, (v: string) => void];
+
+function QuickAdd({ text: [url, setUrl], error: [error, setError], onAdded, onMore, big }: { text: Pair; error: Pair; onAdded: (m: Monitor[]) => void; onMore: () => void; big?: boolean }) {
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
   return (
     <form
       className="pb-quick-add"
       data-big={big || undefined}
       onSubmit={async (e) => {
         e.preventDefault();
-        if (!url.trim()) return;
+        const list = urls(url);
+        if (!list.length) return;
         setBusy(true);
         setError("");
-        try {
-          onAdded(await api<Monitor>("POST", "/monitors", { url: withScheme(url.trim()) }));
-          setUrl("");
-        } catch (err) {
-          setError((err as Error).message);
-        } finally {
-          setBusy(false);
+        // One at a time, so a bad URL doesn't stop the rest. The ones that fail stay in the box.
+        const added: Monitor[] = [];
+        const failed: string[] = [];
+        let reason = "";
+        for (const u of list) {
+          try {
+            added.push(await api<Monitor>("POST", "/monitors", { url: withScheme(u) }));
+          } catch (err) {
+            failed.push(u);
+            reason = (err as Error).message;
+          }
         }
+        setUrl(failed.join(" "));
+        if (failed.length) setError(list.length === 1 ? reason : `Couldn't add ${failed.length}: ${reason}`);
+        setBusy(false);
+        if (added.length) onAdded(added);
       }}
     >
       <div className="pb-quick-row">
-        <Input aria-label="URL to watch" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="example.com" inputMode="url" autoComplete="off" spellCheck={false} size={big ? "lg" : undefined} aria-invalid={!!error || undefined} />
+        <Input
+          aria-label="URL to watch"
+          value={url}
+          onChange={(e) => setUrl(e.target.value)}
+          onPaste={(e) => {
+            // A one-line input drops the line breaks of a pasted list, gluing the URLs together.
+            const pasted = urls(e.clipboardData.getData("text"));
+            if (pasted.length < 2) return;
+            e.preventDefault();
+            setUrl([...urls(url), ...pasted].join(" "));
+          }} placeholder="example.com" inputMode="url" autoComplete="off" spellCheck={false} size={big ? "lg" : undefined} aria-invalid={!!error || undefined} />
         <span className="pb-split">
           <Button type="submit" variant="primary" size={big ? "lg" : undefined} disabled={busy}>Watch</Button>
           <button type="button" className="pb-split-more" data-big={big || undefined} onClick={onMore} aria-label="More options" title="More options">

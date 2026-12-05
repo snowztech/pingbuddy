@@ -182,7 +182,7 @@ func (s *Server) respondMonitor(w http.ResponseWriter, r *http.Request, id int64
 func checkURL(raw string) (string, error) {
 	raw = strings.TrimSpace(raw)
 	u, err := url.Parse(raw)
-	if err != nil || u.Host == "" || strings.ContainsAny(raw, " \t") {
+	if err != nil || u.Hostname() == "" || strings.HasSuffix(u.Host, ":") || strings.ContainsAny(raw, " \t") {
 		return "", errBadInput("that isn't a valid URL, try something like example.com")
 	}
 	if u.Scheme != "http" && u.Scheme != "https" {

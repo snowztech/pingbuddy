@@ -53,7 +53,15 @@ curl -fsSL https://raw.githubusercontent.com/snowztech/pingbuddy/main/install.sh
 
 It checks the download, installs the binary, and runs PingBuddy as a systemd service that starts on boot. Run it again to upgrade. On macOS it installs the binary only.
 
-Then open `http://your-server:8080` and create your account. For your own domain and HTTPS, put it behind the proxy you already run, like Caddy, Traefik or Coolify.
+Then open `http://your-server:8080` and create your account. It asks for a setup code, so nobody who finds the server first can claim it. The install script prints the code. With Docker, it's in `docker logs pingbuddy`.
+
+For your own domain with HTTPS, put PingBuddy behind the proxy you already run. With [Caddy](https://caddyserver.com), that's all of your `Caddyfile`:
+
+```
+status.example.com {
+	reverse_proxy localhost:8080
+}
+```
 
 Forgot your password? Click **Forgot password?** on the sign-in page. The reset code goes to your email if email is set up, and always to PingBuddy's log (`docker logs pingbuddy`, `journalctl -u pingbuddy`, or the logs tab in Coolify). No access to either? `pingbuddy reset-password` on the server prints a new password.
 
