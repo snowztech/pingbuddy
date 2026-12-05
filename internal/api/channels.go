@@ -45,8 +45,8 @@ func (s *Server) createChannel(w http.ResponseWriter, r *http.Request) {
 			writeError(w, err)
 			return
 		}
-		if !s.mail.Ready() {
-			writeError(w, errBadInput("email alerts need RESEND_API_KEY or SMTP_HOST on the server"))
+		if !s.Mail(r.Context()).Ready() {
+			writeError(w, errBadInput("set up email sending first"))
 			return
 		}
 		c.Target = email
@@ -117,13 +117,17 @@ func (s *Server) testChannel(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	n, err := notify.New(c, s.mail)
+	n, err := notify.New(c, s.Mail(r.Context()))
 	if err == nil {
 		err = n.Send(r.Context(), notify.Alert{Test: true, Up: true, At: time.Now()})
 	}
 	if err != nil {
 		// The channel itself refused, which the user can fix, so it's not a server error.
-		writeJSON(w, http.StatusBadGateway, map[string]string{"error": err.Error()})
+		msg := err.Error()
+		if c.Kind == "email" {
+			msg = mailError(err)
+		}
+		writeJSON(w, http.StatusBadGateway, map[string]string{"error": msg})
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

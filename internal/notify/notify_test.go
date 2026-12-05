@@ -3,6 +3,8 @@ package notify
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -75,5 +77,21 @@ func TestEmailThroughResend(t *testing.T) {
 	}
 	if to, _ := got["to"].([]any); len(to) != 1 || to[0] != "me@example.com" {
 		t.Fatalf("to = %v", got["to"])
+	}
+}
+
+func TestResendRefusal(t *testing.T) {
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusForbidden)
+		fmt.Fprint(w, `{"statusCode":403,"message":"The example.com domain is not verified.","name":"validation_error"}`)
+	}))
+	defer api.Close()
+	defer func(old string) { resendURL = old }(resendURL)
+	resendURL = api.URL
+
+	err := Mail{From: "alerts@example.com", ResendAPIKey: "re_test"}.Send(context.Background(), "me@example.com", "hi", "hi", time.Now())
+	var refused *ResendError
+	if !errors.As(err, &refused) || refused.Message != "The example.com domain is not verified." {
+		t.Fatalf("err = %v, want Resend's message", err)
 	}
 }

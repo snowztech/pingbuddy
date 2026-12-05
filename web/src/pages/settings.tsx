@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { ArrowUpRightIcon, BellIcon, Button, DatabaseIcon, IconButton, PlusIcon, Select, Switch, TrashIcon, UserIcon } from "@snowztech/ui";
+import { ArrowUpRightIcon, BellIcon, Button, DatabaseIcon, IconButton, MailIcon, PlusIcon, Select, Switch, TrashIcon, UserIcon } from "@snowztech/ui";
 import { CopyButton, toast } from "@snowztech/ui/client";
-import { api, useApi, type Channel, type ChannelKind, type DataInfo, type Me } from "../api";
+import { api, useApi, type Channel, type ChannelKind, type DataInfo, type EmailSetup, type Me } from "../api";
 import { bytes, count, dateTime } from "../format";
-import { ChannelDialog, ChannelMark, channelName, channelNames as names, PasswordDialog } from "../forms";
+import { ChannelDialog, ChannelMark, channelName, channelNames as names, EmailSetupDialog, PasswordDialog } from "../forms";
 import { navigate } from "../router";
 import { Confirm, Loading, LoadError, PageHeader, Section, Setting } from "../ui";
 
@@ -35,6 +35,7 @@ export function SettingsPage() {
       {me?.update && <UpdateNotice me={me} />}
       <div className="pb-sections">
         <AlertsSection />
+        <EmailSection />
         <DataSection />
         <AccountSection me={me} reload={reload} />
       </div>
@@ -236,6 +237,27 @@ function DataSection() {
       >
         Checks and job runs older than that are deleted within the hour. Download a backup first if you might want them.
       </Confirm>
+    </Section>
+  );
+}
+
+function EmailSection() {
+  const { data: email, reload } = useApi<EmailSetup>("/email", 0);
+  const [open, setOpen] = useState(false);
+  const how = email && `${email.provider === "resend" ? "Resend" : email.smtp_host}, from ${email.from}`;
+  const hint = !email ? "\u00a0"
+    : email.source === "" ? "Not set up yet. Email alerts and password reset codes need it."
+    : email.source === "file" ? `${how}. Set in the server's settings file.`
+    : how;
+
+  return (
+    <Section icon={<MailIcon size={16} />} title="Email" text="How PingBuddy sends email: alerts to email channels, and password reset codes.">
+      <div className="pb-card">
+        <Setting label="Email sending" hint={hint}>
+          {email && email.source !== "file" && <Button size="sm" onClick={() => setOpen(true)}>{email.source ? "Change" : "Set up"}</Button>}
+        </Setting>
+      </div>
+      <EmailSetupDialog open={open} email={email} onClose={() => setOpen(false)} onSaved={() => { setOpen(false); reload(); }} />
     </Section>
   );
 }

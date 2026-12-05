@@ -61,10 +61,10 @@ func (s *Server) requestReset(w http.ResponseWriter, r *http.Request) {
 	s.reset = resetCode{hash: hashToken(cleanCode(code)), issued: now, expires: now.Add(resetLifetime)}
 
 	log.Printf("password reset code for %s: %s (works for 15 minutes)", user.Email, code)
-	if s.mail.Ready() {
+	if m := s.Mail(r.Context()); m.Ready() {
 		go func() {
 			body := fmt.Sprintf("Your PingBuddy reset code is %s\r\n\r\nIt works for 15 minutes. If you didn't ask for it, ignore this email.\r\n", code)
-			if err := s.mail.Send(context.Background(), user.Email, "Your PingBuddy reset code", body, now); err != nil {
+			if err := m.Send(context.Background(), user.Email, "Your PingBuddy reset code", body, now); err != nil {
 				log.Printf("password reset: email: %v", err)
 			}
 		}()

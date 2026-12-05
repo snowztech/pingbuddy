@@ -118,7 +118,9 @@ pingbuddy.example.com {
 
 ### Alerts
 
-Set this up first, or nobody hears about an outage. Under Settings → Alerts, add Discord, Slack, email or any webhook, and press **Test** to see it arrive. Every monitor alerts all channels unless you pick some in its settings. Email needs `RESEND_API_KEY` or SMTP, see [Configuration](#configuration).
+Set this up first, or nobody hears about an outage. Under Settings → Alerts, add Discord, Slack, email or any webhook, and press **Test** to see it arrive. Every monitor alerts all channels unless you pick some in its settings.
+
+Your first Email channel also asks how PingBuddy should send it: a [Resend](https://resend.com) API key, or any SMTP server. It sends a test email before saving, so a wrong key shows up right away. Change it later in Settings → Email. The same setup sends password reset codes.
 
 ### Monitors
 
@@ -163,7 +165,7 @@ Everything has a default, so none of these are needed to start. With Compose the
 | `SMTP_PORT` | `587` | `587` for STARTTLS, `465` for TLS. |
 | `SMTP_USERNAME`, `SMTP_PASSWORD` | | SMTP login. |
 
-Email is optional. Without it, PingBuddy still alerts on Discord, Slack and webhooks, and a password reset code shows up in its log.
+Email is optional, and easier to set up from the dashboard (Settings → Email). These variables are for setting it up ahead of time. When they're set, they win over the dashboard. Without email, PingBuddy still alerts on Discord, Slack and webhooks, and a password reset code shows up in its log.
 
 ## Updating
 

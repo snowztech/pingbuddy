@@ -72,10 +72,25 @@ func (m Mail) sendResend(ctx context.Context, to, subject, body string) error {
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode >= 300 {
-		msg, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
-		return fmt.Errorf("resend answered %d: %s", resp.StatusCode, msg)
+		e := &ResendError{Status: resp.StatusCode}
+		msg, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
+		if json.Unmarshal(msg, e) != nil || e.Message == "" {
+			e.Message = strings.TrimSpace(string(msg))
+		}
+		return e
 	}
 	return nil
+}
+
+// ResendError is Resend refusing an email, with its reason, like an
+// unverified domain or a wrong API key.
+type ResendError struct {
+	Status  int    `json:"-"`
+	Message string `json:"message"`
+}
+
+func (e *ResendError) Error() string {
+	return fmt.Sprintf("resend answered %d: %s", e.Status, e.Message)
 }
 
 func (m Mail) sendSMTP(to, subject, body string, at time.Time) error {

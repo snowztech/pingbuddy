@@ -146,14 +146,14 @@ func run() error {
 	userAgent := "PingBuddy/" + version + " (+https://github.com/snowztech/pingbuddy)"
 
 	var wg sync.WaitGroup
-	wg.Go(func() { monitor.New(db, alerter(db, mail), userAgent).Run(ctx) })
-	runner := jobs.New(db, alerter(db, mail), userAgent)
-	wg.Go(func() { runner.Run(ctx) })
-	wg.Go(func() { prune(ctx, db) })
-
 	apiServer := api.New(db, mail, version)
 	apiServer.Domain = strings.ToLower(strings.TrimSpace(os.Getenv("DOMAIN")))
 	wg.Go(func() { apiServer.WatchReleases(ctx) })
+	wg.Go(func() { monitor.New(db, alerter(db, apiServer.Mail), userAgent).Run(ctx) })
+	runner := jobs.New(db, alerter(db, apiServer.Mail), userAgent)
+	wg.Go(func() { runner.Run(ctx) })
+	wg.Go(func() { prune(ctx, db) })
+
 	handler := routes(apiServer, runner.Ping)
 
 	servers := []*http.Server{{Addr: ":" + envOr("PORT", "8080"), Handler: handler}}
@@ -207,7 +207,7 @@ func run() error {
 
 // alerter sends an alert to the monitor's channels, or to every channel for a
 // job. One failing channel doesn't stop the others.
-func alerter(db *store.Store, mail notify.Mail) func(context.Context, notify.Alert) {
+func alerter(db *store.Store, mail func(context.Context) notify.Mail) func(context.Context, notify.Alert) {
 	return func(ctx context.Context, a notify.Alert) {
 		log.Printf("alert: %s", a.Title())
 		channels, err := db.AlertChannels(ctx, a.MonitorID)
@@ -219,7 +219,7 @@ func alerter(db *store.Store, mail notify.Mail) func(context.Context, notify.Ale
 			return
 		}
 		for _, c := range channels {
-			n, err := notify.New(c, mail)
+			n, err := notify.New(c, mail(ctx))
 			if err == nil {
 				err = n.Send(ctx, a)
 			}

@@ -1,7 +1,7 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { Button, DiscordLogo, Field, Input, MailIcon, Select, SlackLogo, Switch, Textarea, WebhookIcon } from "@snowztech/ui";
 import { Dialog, Segmented, toast } from "@snowztech/ui/client";
-import { api, useApi, type Channel, type ChannelKind, type Job, type Monitor, type StatusPageConfig } from "./api";
+import { api, useApi, type Channel, type ChannelKind, type EmailSetup, type Job, type Monitor, type StatusPageConfig } from "./api";
 import { graces, intervals, schedules, withScheme } from "./format";
 import { navigate } from "./router";
 
@@ -283,26 +283,107 @@ export function JobDialog({ open, job, onClose, onSaved }: {
 }
 
 const kinds: { value: ChannelKind; label: string; field: string; placeholder: string; hint: string }[] = [
-  { value: "email", label: "Email", field: "Email address", placeholder: "you@example.com", hint: "Needs RESEND_API_KEY or SMTP on the server." },
+  { value: "email", label: "Email", field: "Email address", placeholder: "you@example.com", hint: "Where the alerts go." },
   { value: "discord", label: "Discord", field: "Webhook URL", placeholder: "https://discord.com/api/webhooks/…", hint: "Channel settings → Integrations → Webhooks." },
   { value: "slack", label: "Slack", field: "Webhook URL", placeholder: "https://hooks.slack.com/services/…", hint: "An incoming webhook from your Slack app." },
   { value: "webhook", label: "Webhook", field: "URL", placeholder: "https://example.com/hooks/pingbuddy", hint: "Gets a JSON POST on every alert." },
 ];
 
+type Sending = { provider: "resend" | "smtp"; from: string; key: string; host: string; port: string; username: string; password: string };
+
+function sendingFrom(e?: EmailSetup): Sending {
+  return { provider: e?.provider ?? "resend", from: e?.from ?? "", key: "", host: e?.smtp_host ?? "", port: String(e?.smtp_port || 587), username: e?.smtp_username ?? "", password: "" };
+}
+
+/** Saves how PingBuddy sends email. The server sends a test to testTo first and refuses a setup that can't send. */
+function saveSending(s: Sending, testTo = "") {
+  return api<EmailSetup>("PUT", "/email", {
+    provider: s.provider, from: s.from.trim(), resend_api_key: s.key, smtp_host: s.host, smtp_port: Number(s.port) || 0,
+    smtp_username: s.username, smtp_password: s.password, test_to: testTo,
+  });
+}
+
+/** Resend or SMTP details. saved means a key or password is already stored and may be left empty. */
+function SendingFields({ value, onChange, saved }: { value: Sending; onChange: (s: Sending) => void; saved: boolean }) {
+  const set = (k: keyof Sending) => (e: { target: { value: string } }) => onChange({ ...value, [k]: e.target.value });
+  const keep = saved ? "Leave empty to keep the saved one." : undefined;
+  return (
+    <>
+      <Segmented<Sending["provider"]> label="Send with" options={[{ value: "resend", label: "Resend" }, { value: "smtp", label: "SMTP server" }]} value={value.provider} onChange={(provider) => onChange({ ...value, provider })} />
+      {value.provider === "resend" ? (
+        <Field label="Resend API key" htmlFor="m-key" hint={keep ?? <>From <a className="pb-link" href="https://resend.com/api-keys" target="_blank" rel="noopener">resend.com/api-keys</a>.</>}>
+          <Input id="m-key" type="password" value={value.key} onChange={set("key")} placeholder="re_…" autoComplete="off" spellCheck={false} required={!saved} />
+        </Field>
+      ) : (
+        <>
+          <div className="pb-pair">
+            <Field label="SMTP server" htmlFor="m-host">
+              <Input id="m-host" value={value.host} onChange={set("host")} placeholder="smtp.example.com" autoComplete="off" spellCheck={false} required />
+            </Field>
+            <Field label="Port" htmlFor="m-port">
+              <Input id="m-port" type="number" min={1} max={65535} value={value.port} onChange={set("port")} required />
+            </Field>
+          </div>
+          <Field label="Username" htmlFor="m-user">
+            <Input id="m-user" value={value.username} onChange={set("username")} autoComplete="off" spellCheck={false} />
+          </Field>
+          <Field label="Password" htmlFor="m-pass" hint={keep}>
+            <Input id="m-pass" type="password" value={value.password} onChange={set("password")} autoComplete="off" />
+          </Field>
+        </>
+      )}
+      <Field label="From address" htmlFor="m-from" hint={value.provider === "resend" ? "On a domain you verified in Resend." : "An address your SMTP server may send from."}>
+        <Input id="m-from" type="email" value={value.from} onChange={set("from")} placeholder="alerts@your-domain.com" autoComplete="off" required />
+      </Field>
+    </>
+  );
+}
+
+/** Set up or change how PingBuddy sends email, from Settings. */
+export function EmailSetupDialog({ open, email, onClose, onSaved }: { open: boolean; email?: EmailSetup; onClose: () => void; onSaved: () => void }) {
+  const [sending, setSending] = useState(sendingFrom(email));
+  useEffect(() => { if (open) setSending(sendingFrom(email)); }, [open, email]);
+  const saved = email?.source === "dashboard";
+  return (
+    <FormDialog
+      open={open}
+      onClose={onClose}
+      title="Email sending"
+      submit="Send a test and save"
+      onSubmit={async () => {
+        await saveSending(sending);
+        toast("Saved. A test email is on its way to you.", { tone: "success" });
+        onSaved();
+      }}
+    >
+      <p className="pb-muted">Saving sends you a test email first.</p>
+      <SendingFields value={sending} onChange={setSending} saved={saved && sending.provider === email?.provider} />
+    </FormDialog>
+  );
+}
+
 export function ChannelDialog({ open, start = "email", onClose, onSaved }: { open: boolean; start?: ChannelKind; onClose: () => void; onSaved: (c: Channel) => void }) {
   const [kind, setKind] = useState<ChannelKind>(start);
   const [target, setTarget] = useState("");
   const [name, setName] = useState("");
-  useEffect(() => { if (open) { setTarget(""); setName(""); setKind(start); } }, [open, start]);
+  const [sending, setSending] = useState(sendingFrom());
+  const { data: email } = useApi<EmailSetup>("/email", 0);
+  useEffect(() => { if (open) { setTarget(""); setName(""); setKind(start); setSending(sendingFrom()); } }, [open, start]);
   const k = kinds.find((x) => x.value === kind)!;
+  // Sending is asked here only the first time, where it's needed, so nobody
+  // has to know about it before they want email alerts.
+  const needsSending = kind === "email" && email?.source === "";
 
   return (
     <FormDialog
       open={open}
       onClose={onClose}
       title="Add an alert channel"
-      submit="Add channel"
-      onSubmit={async () => onSaved(await api<Channel>("POST", "/channels", { kind, target: target.trim(), name: name.trim() }))}
+      submit={needsSending ? "Send a test and add" : "Add channel"}
+      onSubmit={async () => {
+        if (needsSending) await saveSending(sending, target.trim());
+        onSaved(await api<Channel>("POST", "/channels", { kind, target: target.trim(), name: name.trim() }));
+      }}
     >
       <Segmented<ChannelKind> label="Channel type" options={kinds.map((x) => ({ value: x.value, label: <span className="pb-kind"><ChannelMark kind={x.value} size={14} />{x.label}</span> }))} value={kind} onChange={(v) => { setKind(v); setTarget(""); }} />
       <Field label={k.field} htmlFor="c-target" hint={k.hint}>
@@ -320,6 +401,15 @@ export function ChannelDialog({ open, start = "email", onClose, onSaved }: { ope
       <Field label="Name" htmlFor="c-name" hint="Optional. Helps when you have more than one.">
         <Input id="c-name" value={name} onChange={(e) => setName(e.target.value)} placeholder={kind === "email" ? "Work" : "#ops"} maxLength={40} autoComplete="off" />
       </Field>
+      {needsSending && (
+        <div className="pb-subform">
+          <div className="pb-subform-head">
+            <b>How PingBuddy sends it</b>
+            <span>A one-time setup, also used for password reset codes. Change it later in Settings → Email.</span>
+          </div>
+          <SendingFields value={sending} onChange={setSending} saved={false} />
+        </div>
+      )}
     </FormDialog>
   );
 }

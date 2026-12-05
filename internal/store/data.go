@@ -40,6 +40,16 @@ func (s *Store) SetUpdateCheck(ctx context.Context, on bool) error {
 	return s.setSetting(ctx, "update_check", v)
 }
 
+// EmailSetup is how to send email when it's set up in the dashboard, as JSON,
+// or empty.
+func (s *Store) EmailSetup(ctx context.Context) (string, error) {
+	return s.setting(ctx, "email", "")
+}
+
+func (s *Store) SetEmailSetup(ctx context.Context, raw string) error {
+	return s.setSetting(ctx, "email", raw)
+}
+
 func (s *Store) setSetting(ctx context.Context, key, value string) error {
 	_, err := s.db.ExecContext(ctx,
 		`INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`, key, value)

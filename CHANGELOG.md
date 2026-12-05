@@ -4,6 +4,11 @@ Notable changes to PingBuddy. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Added
+
+- Set up email from the dashboard: your first Email channel asks for a Resend API key or SMTP server, and Settings → Email changes it later. It sends a test email before saving. `RESEND_API_KEY` and `SMTP_*` still work and win when set.
+- Email errors say what Resend or the mail server said, like an unverified domain or a wrong password.
+
 ## [0.1.0] - 2026-12-05
 
 The first release of PingBuddy as a self-hosted tool: one binary with the dashboard built in, and one SQLite file for data.
