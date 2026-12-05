@@ -118,7 +118,7 @@ export function JobPage({ id }: { id: string }) {
         <section className="pb-panel">
           <div className="pb-panel-title"><h2>Ping URL</h2></div>
           <p className="pb-muted">Add this to the end of the job's line in your crontab, after <code>&&</code>, so it pings only when the job works.</p>
-          <div className="pb-ping">
+          <div className="pb-code">
             <code>{pingCommand(j.token)}</code>
             <CopyButton value={pingCommand(j.token)} size={14} />
           </div>

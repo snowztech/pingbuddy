@@ -27,3 +27,24 @@ func TestHandler(t *testing.T) {
 		t.Errorf("logo: got %d, want the file", w.Code)
 	}
 }
+
+func TestStatusSite(t *testing.T) {
+	h := StatusSite()
+	get := func(path string) *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest("GET", path, nil))
+		return w
+	}
+	if w := get("/"); w.Code == http.StatusNotFound {
+		t.Skip("dashboard not built; run make web")
+	}
+	if w := get("/"); !strings.Contains(w.Body.String(), `name="pingbuddy-page"`) {
+		t.Error("/: want the app told to show the status page")
+	}
+	if w := get("/settings"); w.Code != http.StatusNotFound {
+		t.Errorf("/settings: got %d, want 404 on a status domain", w.Code)
+	}
+	if w := get("/logo-dark.svg"); w.Code != 200 {
+		t.Errorf("logo: got %d, want the file", w.Code)
+	}
+}

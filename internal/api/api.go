@@ -4,6 +4,7 @@ package api
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"log"
@@ -22,13 +23,17 @@ type Server struct {
 	resetMu sync.Mutex
 	reset   resetCode
 
+	// instance tells this PingBuddy apart from any other server, so a domain
+	// check knows the domain really reaches it.
+	instance string
+
 	// setupCode guards the first account, so whoever finds a fresh install
 	// on the internet before its owner can't claim it. Empty once there is one.
 	setupCode string
 }
 
 func New(s *store.Store, mail notify.Mail, version string) *Server {
-	srv := &Server{store: s, mail: mail, version: version}
+	srv := &Server{store: s, mail: mail, version: version, instance: rand.Text()}
 	if has, err := s.HasUser(context.Background()); err == nil && !has {
 		srv.setupCode = newCode()
 		log.Printf("no account yet, create it in the dashboard with setup code: %s", srv.setupCode)
@@ -39,6 +44,7 @@ func New(s *store.Store, mail notify.Mail, version string) *Server {
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", s.healthz)
+	mux.HandleFunc("GET /.well-known/pingbuddy", s.whoami)
 
 	mux.HandleFunc("GET /api/setup", s.setupNeeded)
 	mux.HandleFunc("POST /api/setup", s.setup)
@@ -84,6 +90,7 @@ func (s *Server) Handler() http.Handler {
 	auth("POST /api/status-pages", s.createStatusPage)
 	auth("PUT /api/status-pages/{id}", s.updateStatusPage)
 	auth("DELETE /api/status-pages/{id}", s.deleteStatusPage)
+	auth("POST /api/status-pages/{id}/check", s.checkDomain)
 
 	// Refuses cross-site requests that change something, so another site
 	// can't use your session.
@@ -129,6 +136,22 @@ func pathID(r *http.Request) (int64, error) {
 		return 0, store.ErrNotFound
 	}
 	return id, nil
+}
+
+// StatusSite sends a request for a status page's own domain to site, and
+// everything else to app.
+func (s *Server) StatusSite(site, app http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ok, err := s.store.IsStatusDomain(r.Context(), Host(r))
+		if err != nil {
+			log.Printf("api: %v", err)
+		}
+		if ok {
+			site.ServeHTTP(w, r)
+			return
+		}
+		app.ServeHTTP(w, r)
+	})
 }
 
 // healthz reads the database, so Docker and outside monitors see a broken

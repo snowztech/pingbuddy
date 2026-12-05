@@ -13,7 +13,13 @@ var dist embed.FS
 
 // Handler serves the dashboard. Paths that aren't files get index.html, so a
 // reload on /monitors/3 still lands in the app.
-func Handler() http.Handler {
+func Handler() http.Handler { return handler(false) }
+
+// StatusSite serves a status page on its own domain: the page at / and the
+// files it loads, nothing of the dashboard.
+func StatusSite() http.Handler { return handler(true) }
+
+func handler(status bool) http.Handler {
 	root, _ := fs.Sub(dist, "dist")
 	index, err := fs.ReadFile(root, "index.html")
 	if err != nil {
@@ -22,6 +28,10 @@ func Handler() http.Handler {
 		})
 	}
 	files := http.FileServerFS(root)
+	if status {
+		// Tells the app to show the status page, not the dashboard.
+		index = []byte(strings.Replace(string(index), "<head>", `<head><meta name="pingbuddy-page" content="status">`, 1))
+	}
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		name := strings.TrimPrefix(r.URL.Path, "/")
@@ -34,6 +44,10 @@ func Handler() http.Handler {
 				files.ServeHTTP(w, r)
 				return
 			}
+		}
+		if status && name != "" {
+			http.NotFound(w, r)
+			return
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-cache")

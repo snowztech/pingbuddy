@@ -14,7 +14,7 @@
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green?style=flat" alt="License"></a>
 </p>
 
-PingBuddy watches your websites and APIs, runs your cron jobs, and tells you on Discord, Slack, email or a webhook when something stops working. Before your users do.
+PingBuddy watches your websites and APIs, keeps an eye on your cron jobs, and tells you on Discord, Slack, email or a webhook when something stops working. Before your users do.
 
 It runs as a single Go binary with the dashboard built in. Data lives in one SQLite file. No database to set up, no Node, no config file to start.
 
@@ -26,11 +26,40 @@ It runs as a single Go binary with the dashboard built in. Data lives in one SQL
 </p>
 
 > [!NOTE]
-> PingBuddy is being rebuilt. It started as a hosted SaaS (a Next.js app and a Go monitor on MongoDB) and is moving to this repo as a self-hosted tool. It is not ready to install yet. [ROADMAP.md](ROADMAP.md) shows where it's at.
+> PingBuddy is being rebuilt as a self-hosted tool, and the first release isn't out yet. Until it is, [build it from source](#build-from-source). [ROADMAP.md](ROADMAP.md) shows where it's at.
+
+## What it does
+
+- **Uptime checks.** Your sites and APIs, over HTTP(S), with an expected status and text if you want them.
+- **Status pages.** A public page for one or several services, with your logo, on your own domain like `status.acme.com` if you like.
+- **Heartbeats.** Your backup script or cron job pings PingBuddy when it works. No ping in time, you get an alert.
+- **Scheduled jobs.** PingBuddy calls a URL on a schedule, as a GET or a POST with a body and headers like `Authorization`, and keeps the history.
+- **Alerts you can trust.** Down only after a few failed tries in a row, one alert per outage, a notice when it's back.
+
+<table>
+  <tr>
+    <td width="50%">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/monitor-dark.png">
+    <img src="assets/screenshots/monitor-light.png" alt="One monitor: uptime over 24 hours, 7 and 30 days, a response time chart and 90 days of history">
+  </picture>
+    </td>
+    <td width="50%">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/status-page-dark.png">
+    <img src="assets/screenshots/status-page-light.png" alt="A public status page with a company logo, one service down, and 90 days of history for each service">
+  </picture>
+    </td>
+  </tr>
+  <tr>
+    <td align="center">Every check, with response times and 90 days of history.</td>
+    <td align="center">A public status page, with your logo, for your users.</td>
+  </tr>
+</table>
 
 ## Install
 
-Once the first release is out, pick one:
+Pick one.
 
 **Docker Compose**, which is also how Coolify and Dokploy run it:
 
@@ -53,47 +82,51 @@ curl -fsSL https://raw.githubusercontent.com/snowztech/pingbuddy/main/install.sh
 
 It checks the download, installs the binary, and runs PingBuddy as a systemd service that starts on boot. Run it again to upgrade. On macOS it installs the binary only.
 
-Then open `http://your-server:8080` and create your account. It asks for a setup code, so nobody who finds the server first can claim it. The install script prints the code. With Docker, it's in `docker logs pingbuddy`.
+### First login
 
-For your own domain with HTTPS, put PingBuddy behind the proxy you already run. With [Caddy](https://caddyserver.com), that's all of your `Caddyfile`:
+Open `http://your-server:8080` and create your account. It asks for a **setup code**, so nobody who finds your server before you can claim it. The install script prints the code. With Docker, run `docker logs pingbuddy`.
+
+### Your own domain
+
+To reach the dashboard at a domain like `pingbuddy.example.com` with HTTPS, point the domain at your server and put PingBuddy behind the proxy you already run. With [Caddy](https://caddyserver.com), this is the whole `Caddyfile`:
 
 ```
-status.example.com {
+pingbuddy.example.com {
 	reverse_proxy localhost:8080
 }
 ```
 
-Forgot your password? Click **Forgot password?** on the sign-in page. The reset code goes to your email if email is set up, and always to PingBuddy's log (`docker logs pingbuddy`, `journalctl -u pingbuddy`, or the logs tab in Coolify). No access to either? `pingbuddy reset-password` on the server prints a new password.
+Coolify, Dokploy and Traefik work the same way: give PingBuddy a domain and point it at port 8080.
 
-## What it does
+## Using it
 
-- **Uptime checks.** HTTP(S) with an expected status and text. TCP ports and SSL expiry are coming soon.
-- **Heartbeats.** Your backup script calls a URL when it finishes. No call in time, you get an alert.
-- **Scheduled jobs.** Call a URL on a schedule, as a GET or a POST with a body and headers like `Authorization`, keep the run history, and hear about it when a run fails.
-- **Alerts you can trust.** Down only after a few failed tries in a row, one alert per outage, a notice when it's back. Telegram and ntfy are coming soon.
-- **Status pages.** A public page for one or several services.
-- **API and config as code** *(coming soon)*. Manage everything from scripts, or declare it in a `pingbuddy.yaml`.
+### Monitors
 
-<table>
-  <tr>
-    <td width="50%">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/monitor-dark.png">
-    <img src="assets/screenshots/monitor-light.png" alt="One monitor: uptime over 24 hours, 7 and 30 days, a response time chart and 90 days of history">
-  </picture>
-    </td>
-    <td width="50%">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/status-page-dark.png">
-    <img src="assets/screenshots/status-page-light.png" alt="A public status page with a company logo, one service down, and 90 days of history for each service">
-  </picture>
-    </td>
-  </tr>
-  <tr>
-    <td align="center">Every check, with response times and 90 days of history.</td>
-    <td align="center">A public status page, with your logo, for your users.</td>
-  </tr>
-</table>
+Paste a URL and press **Watch**. Paste several at once to add them all. PingBuddy checks each one every 5 minutes and alerts you when it stops answering. Add an alert channel under Settings, or nobody hears about an outage.
+
+### Status pages
+
+Under **Status**, make a page and pick the monitors it shows. Visitors see each service's status and 90 days of history, never your URLs or errors. A page lives at `/status/<address>` on your PingBuddy.
+
+To put it on its own domain, like `status.acme.com`, fill in the page's **Domain** section and save. It then shows you the DNS record to add and the line for your proxy. **Check domain** tells you what's left, or that it's working. On that domain, visitors only ever see the status page, never your dashboard.
+
+### Heartbeats
+
+For a cron job or script PingBuddy can't call, flip it around: the job pings PingBuddy each time it works. Under **Jobs**, choose **Add job**, then **Wait for a ping**. Pick the same schedule as the job and how late it may run. PingBuddy gives you a command to add to the end of the job's line:
+
+```
+0 3 * * *  /usr/local/bin/backup.sh && curl -fsS -m 10 --retry 3 https://pingbuddy.example.com/ping/<token>
+```
+
+The `&&` means a failed run doesn't ping. A missed ping alerts every channel, and the next ping tells you it works again.
+
+### Scheduled jobs
+
+Under **Jobs**, choose **Add job**, then **Call a URL**. PingBuddy calls it on the schedule you pick, keeps the last 100 runs, and alerts every channel when a run fails.
+
+### Forgot your password?
+
+Click **Forgot password?** on the sign-in page. The reset code goes to your email if email is set up, and always to PingBuddy's log (`docker logs pingbuddy`, `journalctl -u pingbuddy`, or the logs tab in Coolify). No access to either? `pingbuddy reset-password` on the server prints a new password.
 
 ## Configuration
 
@@ -130,22 +163,12 @@ Everything PingBuddy knows is in one SQLite file, `pingbuddy.db` in `DATA_DIR`. 
 - **Start fresh:** Settings → Delete all history wipes every check and job run but keeps your monitors, jobs and channels. A single monitor has Clear history in its menu.
 - **Move it:** stop PingBuddy, move the folder, point `DATA_DIR` at the new place, start it again.
 
-## Heartbeats
-
-For a cron job or script PingBuddy can't call, flip it around: the job pings PingBuddy when it works. Under Jobs, choose Add job, then Wait for a ping. Pick the same schedule as the job and how late it may run. PingBuddy shows a ping command to add to the end of the job's line:
-
-```
-0 3 * * *  /usr/local/bin/backup.sh && curl -fsS -m 10 --retry 3 https://status.example.com/ping/<token>
-```
-
-The `&&` means a failed run doesn't ping. A missed ping alerts every channel, and the next ping that comes tells you it works again.
-
 ## Who watches PingBuddy?
 
 If the server running PingBuddy goes down, it can't tell you. Two ways to cover that:
 
-- Make a job that calls a heartbeat service, like [healthchecks.io](https://healthchecks.io), every minute. When the calls stop, it alerts you.
-- Point another uptime service at `https://your-pingbuddy/healthz`. It answers `ok`, or `503` when PingBuddy can't read its database.
+- Make a scheduled job that calls a heartbeat service, like [healthchecks.io](https://healthchecks.io), every minute. When the calls stop, it alerts you.
+- Point another uptime service at `https://pingbuddy.example.com/healthz`. It answers `ok`, or `503` when PingBuddy can't read its database.
 
 ## Build from source
 

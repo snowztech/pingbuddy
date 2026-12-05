@@ -2,6 +2,7 @@ package api
 
 import (
 	"errors"
+	"net"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -14,7 +15,7 @@ import (
 
 // statusPage is public: anyone with the link sees the page.
 func (s *Server) statusPage(w http.ResponseWriter, r *http.Request) {
-	page, err := s.store.PublicStatusPage(r.Context(), r.PathValue("slug"), time.Now())
+	page, err := s.store.PublicStatusPage(r.Context(), r.PathValue("slug"), Host(r), time.Now())
 	if err != nil {
 		writeError(w, err)
 		return
@@ -78,10 +79,38 @@ func statusPageError(err error) error {
 	if errors.Is(err, store.ErrTaken) {
 		return errBadInput("another status page uses that address")
 	}
+	if errors.Is(err, store.ErrDomainTaken) {
+		return errBadInput("another status page uses that domain")
+	}
 	return err
 }
 
-var slugPattern = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+var (
+	slugPattern   = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+	domainPattern = regexp.MustCompile(`^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$`)
+)
+
+// cleanDomain forgives what people paste, like https://Status.Acme.com/.
+func cleanDomain(s string) string {
+	s = strings.ToLower(strings.TrimSpace(s))
+	s = strings.TrimPrefix(strings.TrimPrefix(s, "https://"), "http://")
+	s, _, _ = strings.Cut(s, "/")
+	return strings.TrimSuffix(s, ".")
+}
+
+// Host is the domain a request was sent to, without the port. A proxy that
+// rewrites Host, like nginx by default, often keeps it in X-Forwarded-Host.
+func Host(r *http.Request) string {
+	host := r.Host
+	if fwd := r.Header.Get("X-Forwarded-Host"); fwd != "" {
+		host, _, _ = strings.Cut(fwd, ",")
+	}
+	host = strings.ToLower(strings.TrimSpace(host))
+	if h, _, err := net.SplitHostPort(host); err == nil {
+		host = h
+	}
+	return host
+}
 
 func readStatusPage(w http.ResponseWriter, r *http.Request) (store.StatusPageConfig, error) {
 	var p store.StatusPageConfig
@@ -93,6 +122,7 @@ func readStatusPage(w http.ResponseWriter, r *http.Request) (store.StatusPageCon
 	p.Slug = strings.TrimSpace(p.Slug)
 	p.LogoURL = strings.TrimSpace(p.LogoURL)
 	p.SiteURL = strings.TrimSpace(p.SiteURL)
+	p.Domain = cleanDomain(p.Domain)
 	if p.Slug == "" {
 		p.Slug = slugify(p.Title)
 	}
@@ -109,6 +139,8 @@ func readStatusPage(w http.ResponseWriter, r *http.Request) (store.StatusPageCon
 		return p, errBadInput("the logo needs a link to an image, like https://acme.com/logo.svg")
 	case !webURL(p.SiteURL):
 		return p, errBadInput("the website needs a full link, like https://acme.com")
+	case p.Domain != "" && (len(p.Domain) > 253 || !domainPattern.MatchString(p.Domain)):
+		return p, errBadInput("write the domain on its own, like status.acme.com")
 	}
 	if p.Monitors == nil {
 		p.Monitors = []store.PageMonitor{}
