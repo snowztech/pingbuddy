@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
+    <img src="assets/logo-light.svg" width="96" alt="PingBuddy logo: a ring, dashed on one side and solid on the other, around an arrow pointing up">
+  </picture>
+</p>
+
 <h1 align="center">PingBuddy</h1>
 
 <p align="center">Uptime checks and scheduled jobs for your side projects, from one binary on your own server.</p>
