@@ -1,11 +1,11 @@
 import { useState } from "react";
-import { Button, Field, IconButton, Select } from "@snowztech/ui";
-import { TrashIcon } from "@snowztech/ui";
-import { toast } from "@snowztech/ui/client";
+import { ArrowUpRightIcon, BellIcon, Button, DatabaseIcon, IconButton, PlusIcon, Select, TrashIcon, UserIcon } from "@snowztech/ui";
+import { CopyButton, toast } from "@snowztech/ui/client";
 import { api, useApi, type Channel, type ChannelKind, type DataInfo } from "../api";
 import { bytes, count, dateTime } from "../format";
-import { ChannelDialog, ChannelMark, channelNames as names, PasswordDialog } from "../forms";
-import { Confirm, Loading, LoadError, PageHeader, Stat } from "../ui";
+import { ChannelDialog, ChannelMark, channelName, channelNames as names, PasswordDialog } from "../forms";
+import { navigate } from "../router";
+import { Confirm, Loading, LoadError, PageHeader, Section, Setting } from "../ui";
 
 const kinds: ChannelKind[] = ["email", "discord", "slack", "webhook"];
 
@@ -20,9 +20,51 @@ function shown(c: Channel) {
 }
 
 export function SettingsPage() {
+  return (
+    <>
+      <PageHeader title="Settings" />
+      <div className="pb-sections">
+        <AlertsSection />
+        <DataSection />
+        <AccountSection />
+      </div>
+    </>
+  );
+}
+
+/** Renames in place: click the name, type, press Enter or click away. */
+function ChannelNameInput({ channel, onSaved }: { channel: Channel; onSaved: () => void }) {
+  const [name, setName] = useState(channel.name);
+  async function save() {
+    const next = name.trim();
+    if (next === channel.name) return setName(next);
+    try {
+      await api("PUT", `/channels/${channel.id}`, { name: next });
+      onSaved();
+    } catch (err) {
+      setName(channel.name);
+      toast((err as Error).message, { tone: "danger" });
+    }
+  }
+  return (
+    <input
+      className="pb-inline-name"
+      value={name}
+      placeholder={names[channel.kind]}
+      aria-label={`Name for ${channelName(channel)}`}
+      title="Rename"
+      maxLength={40}
+      onChange={(e) => setName(e.target.value)}
+      onBlur={save}
+      onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") { setName(channel.name); e.currentTarget.blur(); } }}
+    />
+  );
+}
+
+function AlertsSection() {
   const { data: channels, error, reload } = useApi<Channel[]>("/channels", 0);
   const [adding, setAdding] = useState(false);
-  const [start, setStart] = useState<ChannelKind>("email");
+  const [start, setStart] = useState<ChannelKind>();
   const [removing, setRemoving] = useState<Channel>();
   const [testing, setTesting] = useState<number>();
 
@@ -30,70 +72,59 @@ export function SettingsPage() {
     setTesting(c.id);
     try {
       await api("POST", `/channels/${c.id}/test`);
-      toast(`Test sent to ${names[c.kind]}. Check that it arrived.`, { tone: "success" });
+      toast(`Test sent to ${channelName(c)}. Check that it arrived.`, { tone: "success" });
     } catch (err) {
-      toast(`${names[c.kind]} refused the test: ${(err as Error).message}`, { tone: "danger", duration: 8000 });
+      toast(`${channelName(c)} refused the test: ${(err as Error).message}`, { tone: "danger", duration: 8000 });
     } finally {
       setTesting(undefined);
     }
   }
+  const add = (k?: ChannelKind) => { setStart(k); setAdding(true); };
 
   return (
-    <>
-      <PageHeader title="Settings" />
-
-      <section className="pb-panel">
-        <div className="pb-panel-head">
-          <div>
-            <h2>Alerts</h2>
-            <p className="pb-muted">Monitors alert all of these when they go down and come back, unless a monitor picks its own.</p>
+    <Section icon={<BellIcon size={16} />} title="Alerts" text="Where PingBuddy tells you a monitor went down or came back. Every monitor uses all of these unless you pick others on the monitor.">
+      {error && !channels && <LoadError error={error} retry={reload} />}
+      {!channels && !error && <Loading rows={1} />}
+      {channels?.length === 0 && (
+        <div className="pb-card pb-card-empty">
+          <b>Add your first channel</b>
+          <p>Pick where alerts should go. You can add more later.</p>
+          <div className="pb-kinds">
+            {kinds.map((k) => (
+              <button key={k} type="button" className="pb-kind-card" onClick={() => add(k)}>
+                <ChannelMark kind={k} size={24} />
+                {names[k]}
+              </button>
+            ))}
           </div>
-          {channels && channels.length > 0 && <Button onClick={() => setAdding(true)}>Add channel</Button>}
         </div>
-
-        {error && !channels && <LoadError error={error} retry={reload} />}
-        {!channels && !error && <Loading rows={1} />}
-        {channels?.length === 0 && (
-          <div className="pb-empty pb-empty--inline">
-            <p>Where should PingBuddy tell you about an outage?</p>
-            <div className="pb-kinds">
-              {kinds.map((k) => (
-                <button key={k} type="button" className="pb-kind-card" onClick={() => { setStart(k); setAdding(true); }}>
-                  <ChannelMark kind={k} size={24} />
-                  {names[k]}
-                </button>
-              ))}
+      )}
+      {channels && channels.length > 0 && (
+        <div className="pb-card">
+          {channels.map((c) => (
+            <div key={c.id} className="pb-setting">
+              <span className="pb-channel-icon"><ChannelMark kind={c.kind} size={18} /></span>
+              <div className="pb-setting-text">
+                <ChannelNameInput channel={c} onSaved={reload} />
+                <span>{shown(c)}</span>
+              </div>
+              <div className="pb-setting-control">
+                <Button size="sm" variant="ghost" disabled={testing === c.id} onClick={() => test(c)}>{testing === c.id ? "Sending…" : "Send test"}</Button>
+                <IconButton size="sm" aria-label={`Remove ${channelName(c)}`} onClick={() => setRemoving(c)}><TrashIcon size={14} /></IconButton>
+              </div>
             </div>
-          </div>
-        )}
-        {channels && channels.length > 0 && (
-          <ul className="pb-list pb-list--flat">
-            {channels.map((c) => {
-              return (
-                <li key={c.id} className="pb-row">
-                  <span className="pb-channel-icon"><ChannelMark kind={c.kind} size={18} /></span>
-                  <span className="pb-row-main">
-                    <span className="pb-row-title">{names[c.kind]}</span>
-                    <span className="pb-row-sub">{shown(c)}</span>
-                  </span>
-                  <Button size="sm" disabled={testing === c.id} onClick={() => test(c)}>{testing === c.id ? "Sending…" : "Send test"}</Button>
-                  <IconButton size="sm" aria-label={`Remove ${names[c.kind]} channel`} onClick={() => setRemoving(c)}><TrashIcon size={14} /></IconButton>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
-
-      <DataPanel />
-
-      <AccountPanel />
+          ))}
+          <button type="button" className="pb-card-add" onClick={() => add()}>
+            <PlusIcon size={14} /> Add channel
+          </button>
+        </div>
+      )}
 
       <ChannelDialog
         open={adding}
-        start={start}
+        start={start ?? "email"}
         onClose={() => setAdding(false)}
-        onSaved={(c) => { reload(); toast(`${names[c.kind]} added. Send a test to make sure it arrives.`, { tone: "success" }); }}
+        onSaved={(c) => { reload(); toast(`${channelName(c)} added. Send a test to make sure it arrives.`, { tone: "success" }); }}
       />
       <Confirm
         open={!!removing}
@@ -109,7 +140,7 @@ export function SettingsPage() {
       >
         PingBuddy stops sending alerts to {removing && shown(removing)}.
       </Confirm>
-    </>
+    </Section>
   );
 }
 
@@ -121,7 +152,7 @@ const keepFor = [
   { days: 365, label: "1 year" },
 ];
 
-function DataPanel() {
+function DataSection() {
   const { data, error, reload } = useApi<DataInfo>("/data", 60_000);
   const [shorter, setShorter] = useState<number>();
   const [wiping, setWiping] = useState(false);
@@ -137,28 +168,17 @@ function DataPanel() {
     : keepFor;
 
   return (
-    <section className="pb-panel">
-      <div className="pb-panel-head">
-        <div>
-          <h2>Data</h2>
-          <p className="pb-muted">Everything lives in one SQLite file on your server.</p>
-        </div>
-        <Button href="/api/data/backup" download>Download backup</Button>
-      </div>
-
+    <Section icon={<DatabaseIcon size={16} />} title="Data" text="Everything lives in one SQLite file on your server. Nothing leaves it.">
       {error && !data && <LoadError error={error} retry={reload} />}
       {!data && !error && <Loading rows={1} />}
       {data && (
-        <div className="pb-form">
-          <div className="pb-stats">
-            <Stat label="Database" value={bytes(data.size_bytes)} />
-            <Stat label="Checks" value={count(data.checks)} />
-            <Stat label="Job runs" value={count(data.job_runs)} />
-          </div>
-
-          <Field label="Keep history for" htmlFor="d-keep" hint={data.oldest_check ? `Oldest check: ${dateTime(data.oldest_check)}` : "No checks yet."}>
+        <div className="pb-card">
+          <Setting label="Stored" hint={`${count(data.checks)} checks · ${count(data.job_runs)} job runs`}>
+            <span className="pb-setting-value">{bytes(data.size_bytes)}</span>
+          </Setting>
+          <Setting label="Keep history for" hint={data.oldest_check ? `Oldest check ${dateTime(data.oldest_check)}` : "No checks yet"}>
             <Select
-              id="d-keep"
+              aria-label="Keep history for"
               value={data.retention_days}
               onChange={(e) => {
                 const days = Number(e.target.value);
@@ -168,19 +188,14 @@ function DataPanel() {
             >
               {options.map((k) => <option key={k.days} value={k.days}>{k.label}</option>)}
             </Select>
-          </Field>
-
-          <Field label="Location" hint="Set with DATA_DIR. To restore, stop PingBuddy, put a backup here as pingbuddy.db, and start it again.">
-            <code className="pb-path">{data.dir}</code>
-          </Field>
-
-          <div className="pb-danger-row">
-            <div>
-              <b>Delete all history</b>
-              <p className="pb-muted">Every check and job run. Monitors, jobs, channels and your account stay.</p>
-            </div>
-            <Button variant="danger" onClick={() => setWiping(true)} disabled={!data.checks && !data.job_runs}>Delete history</Button>
-          </div>
+          </Setting>
+          <Setting label="Backup" hint="To restore one, stop PingBuddy and put it in the folder below as pingbuddy.db.">
+            <Button size="sm" href="/api/data/backup" download>Download</Button>
+          </Setting>
+          <Setting label="Folder" tag="DATA_DIR" hint={<span className="pb-setting-path"><code>{data.dir}</code><CopyButton value={data.dir} size={14} /></span>} />
+          <Setting label="Delete all history" hint="Checks and job runs. Monitors, jobs and channels stay." tone="danger">
+            <Button size="sm" variant="danger" onClick={() => setWiping(true)} disabled={!data.checks && !data.job_runs}>Delete</Button>
+          </Setting>
         </div>
       )}
 
@@ -211,26 +226,38 @@ function DataPanel() {
       >
         Checks and job runs older than that are deleted within the hour. Download a backup first if you might want them.
       </Confirm>
-    </section>
+    </Section>
   );
 }
 
-
-function AccountPanel() {
+function AccountSection() {
   const { data: me } = useApi<{ email: string; version: string }>("/me", 0);
   const [password, setPassword] = useState(false);
 
+  async function signOut() {
+    await api("POST", "/logout");
+    navigate("/");
+    dispatchEvent(new Event("pingbuddy:signed-out"));
+  }
+
   return (
-    <section className="pb-panel">
-      <div className="pb-panel-head">
-        <div>
-          <h2>Account</h2>
-          <p className="pb-muted">{me ? `Signed in as ${me.email}` : "\u00a0"}</p>
-        </div>
-        <Button onClick={() => setPassword(true)}>Change password</Button>
+    <Section icon={<UserIcon size={16} />} title="Account" text="The one account that signs in to this PingBuddy.">
+      <div className="pb-card">
+        <Setting label="Signed in as" hint={me?.email ?? "\u00a0"}>
+          <Button size="sm" onClick={signOut}>Sign out</Button>
+        </Setting>
+        <Setting label="Password" hint="Changing it signs out your other devices.">
+          <Button size="sm" onClick={() => setPassword(true)}>Change</Button>
+        </Setting>
+        <Setting label="Version" hint={<span className="pb-links">
+          <a className="pb-link" href="https://github.com/snowztech/pingbuddy/releases" target="_blank" rel="noopener">Release notes <ArrowUpRightIcon size={12} /></a>
+          <a className="pb-link" href="https://github.com/snowztech/pingbuddy/issues/new" target="_blank" rel="noopener">Report a problem <ArrowUpRightIcon size={12} /></a>
+          <a className="pb-link" href="https://github.com/snowztech/pingbuddy" target="_blank" rel="noopener">GitHub <ArrowUpRightIcon size={12} /></a>
+        </span>}>
+          <span className="pb-setting-value pb-mono">{me?.version}</span>
+        </Setting>
       </div>
-      {me && <p className="pb-muted pb-version">PingBuddy {me.version}</p>}
       <PasswordDialog open={password} onClose={() => setPassword(false)} />
-    </section>
+    </Section>
   );
 }

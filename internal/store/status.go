@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 )
@@ -18,6 +19,8 @@ type StatusPageConfig struct {
 	Slug        string        `json:"slug"`
 	Title       string        `json:"title"`
 	Description string        `json:"description"`
+	LogoURL     string        `json:"logo_url"`
+	SiteURL     string        `json:"site_url"`
 	Monitors    []PageMonitor `json:"monitors"` // in the order they show
 }
 
@@ -28,7 +31,7 @@ type PageMonitor struct {
 
 func (s *Store) StatusPages(ctx context.Context) ([]StatusPageConfig, error) {
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT p.id, p.slug, p.title, p.description, pm.monitor_id, pm.name
+		SELECT p.id, p.slug, p.title, p.description, p.logo_url, p.site_url, pm.monitor_id, pm.name
 		FROM status_pages p LEFT JOIN status_page_monitors pm ON pm.page_id = p.id
 		ORDER BY p.id, pm.position`)
 	if err != nil {
@@ -41,7 +44,7 @@ func (s *Store) StatusPages(ctx context.Context) ([]StatusPageConfig, error) {
 		var p StatusPageConfig
 		var monitorID sql.NullInt64
 		var name sql.NullString
-		if err := rows.Scan(&p.ID, &p.Slug, &p.Title, &p.Description, &monitorID, &name); err != nil {
+		if err := rows.Scan(&p.ID, &p.Slug, &p.Title, &p.Description, &p.LogoURL, &p.SiteURL, &monitorID, &name); err != nil {
 			return nil, err
 		}
 		if n := len(list); n == 0 || list[n-1].ID != p.ID {
@@ -62,7 +65,8 @@ func (s *Store) AddStatusPage(ctx context.Context, p StatusPageConfig) (int64, e
 		return 0, err
 	}
 	defer tx.Rollback()
-	res, err := tx.ExecContext(ctx, `INSERT INTO status_pages (slug, title, description) VALUES (?, ?, ?)`, p.Slug, p.Title, p.Description)
+	res, err := tx.ExecContext(ctx, `INSERT INTO status_pages (slug, title, description, logo_url, site_url) VALUES (?, ?, ?, ?, ?)`,
+		p.Slug, p.Title, p.Description, p.LogoURL, p.SiteURL)
 	if err != nil {
 		return 0, taken(err)
 	}
@@ -82,7 +86,8 @@ func (s *Store) UpdateStatusPage(ctx context.Context, p StatusPageConfig) error 
 		return err
 	}
 	defer tx.Rollback()
-	res, err := tx.ExecContext(ctx, `UPDATE status_pages SET slug = ?, title = ?, description = ? WHERE id = ?`, p.Slug, p.Title, p.Description, p.ID)
+	res, err := tx.ExecContext(ctx, `UPDATE status_pages SET slug = ?, title = ?, description = ?, logo_url = ?, site_url = ? WHERE id = ?`,
+		p.Slug, p.Title, p.Description, p.LogoURL, p.SiteURL, p.ID)
 	if err := oneRow(res, taken(err)); err != nil {
 		return err
 	}
@@ -119,12 +124,25 @@ func taken(err error) error {
 	return err
 }
 
-// StatusPage is what a visitor sees. It holds no URLs, errors or ids.
+// StatusPage is what a visitor sees. It holds no monitor URLs, errors or ids.
 type StatusPage struct {
 	Title       string          `json:"title"`
 	Description string          `json:"description"`
+	LogoURL     string          `json:"logo_url"`
+	SiteURL     string          `json:"site_url"`
 	Monitors    []StatusMonitor `json:"monitors"`
+	Incidents   []Incident      `json:"incidents"` // newest first
 }
+
+// Incident is a stretch of failed checks in a row.
+type Incident struct {
+	Name  string     `json:"name"`
+	Start time.Time  `json:"start"`
+	End   *time.Time `json:"end"` // nil while it's still down
+}
+
+// IncidentDays is how far back a status page lists incidents.
+const IncidentDays = 14
 
 type StatusMonitor struct {
 	Name   string `json:"name"`
@@ -159,7 +177,7 @@ func (s *Store) PublicStatusPage(ctx context.Context, slug string, now time.Time
 		byID[m.ID] = m
 	}
 
-	page := StatusPage{Title: cfg.Title, Description: cfg.Description, Monitors: []StatusMonitor{}}
+	page := StatusPage{Title: cfg.Title, Description: cfg.Description, LogoURL: cfg.LogoURL, SiteURL: cfg.SiteURL, Monitors: []StatusMonitor{}, Incidents: []Incident{}}
 	for _, pm := range cfg.Monitors {
 		m := byID[pm.MonitorID]
 		days, err := s.Days(ctx, m.ID, now.AddDate(0, 0, -90))
@@ -175,8 +193,48 @@ func (s *Store) PublicStatusPage(ctx context.Context, slug string, now time.Time
 			name = publicName(m.URL)
 		}
 		page.Monitors = append(page.Monitors, StatusMonitor{Name: name, Status: status, Days: days})
+
+		incidents, err := s.incidents(ctx, m.ID, name, now.AddDate(0, 0, -IncidentDays))
+		if err != nil {
+			return page, err
+		}
+		page.Incidents = append(page.Incidents, incidents...)
+	}
+	slices.SortFunc(page.Incidents, func(a, b Incident) int { return b.Start.Compare(a.Start) })
+	if len(page.Incidents) > 10 {
+		page.Incidents = page.Incidents[:10]
 	}
 	return page, nil
+}
+
+// incidents finds the outages of one monitor since a time. It only reads the
+// checks where up flipped, so a quiet monitor costs next to nothing.
+func (s *Store) incidents(ctx context.Context, monitorID int64, name string, since time.Time) ([]Incident, error) {
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT at, up FROM (
+			SELECT at, up, lag(up) OVER (ORDER BY at, id) AS prev FROM checks WHERE monitor_id = ? AND at >= ?
+		) WHERE prev IS NULL OR up != prev ORDER BY at`, monitorID, since.Unix())
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var list []Incident
+	for rows.Next() {
+		var at int64
+		var up bool
+		if err := rows.Scan(&at, &up); err != nil {
+			return nil, err
+		}
+		t := time.Unix(at, 0)
+		switch {
+		case !up:
+			list = append(list, Incident{Name: name, Start: t})
+		case len(list) > 0:
+			list[len(list)-1].End = &t
+		}
+	}
+	return list, rows.Err()
 }
 
 // publicName is the dashboard's name for a site, minus the query, which can

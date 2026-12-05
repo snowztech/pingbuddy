@@ -21,7 +21,7 @@ const steps: [Intl.RelativeTimeFormatUnit, number][] = [
 /** "3 minutes ago", "in 2 hours", "just now". */
 export function relative(iso: string | Date) {
   const secs = (new Date(iso).getTime() - Date.now()) / 1000;
-  if (Math.abs(secs) < 45) return secs < 0 ? "just now" : "in a few seconds";
+  if (Math.abs(secs) < 45) return secs > 1 ? "in a few seconds" : "just now";
   for (const [unit, size] of steps) {
     if (Math.abs(secs) >= size || unit === "minute") return rtf.format(Math.round(secs / size), unit);
   }

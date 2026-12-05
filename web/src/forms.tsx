@@ -1,9 +1,9 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
-import { Button, ChevronDownIcon, DiscordLogo, Field, IconButton, Input, MailIcon, Select, SlackLogo, Switch, Textarea, WebhookIcon, XIcon } from "@snowztech/ui";
+import { Button, DiscordLogo, Field, Input, MailIcon, Select, SlackLogo, Switch, WebhookIcon } from "@snowztech/ui";
 import { Dialog, Segmented, toast } from "@snowztech/ui/client";
 import { api, useApi, type Channel, type ChannelKind, type Job, type Monitor, type StatusPageConfig } from "./api";
-import { intervals, schedules, siteName, withScheme } from "./format";
-import { SiteIcon } from "./ui";
+import { intervals, schedules, withScheme } from "./format";
+import { navigate } from "./router";
 
 /** A dialog around one form: Enter submits, the server's error shows inline, Cancel closes. */
 function FormDialog({ open, title, submit, onClose, onSubmit, children }: {
@@ -65,13 +65,16 @@ export function ChannelMark({ kind, size = 16 }: { kind: ChannelKind; size?: num
   return <MailIcon size={size} />;
 }
 
-/** "Email · me@example.com", short enough for one line. */
+/** The name it was given, or its kind. */
+export const channelName = (c: Channel) => c.name || channelNames[c.kind];
+
+/** "#ops · discord.com", short enough for one line. Never the full webhook link: it works like a password. */
 export function channelLabel(c: Channel) {
-  if (c.kind === "email") return `Email · ${c.target}`;
+  if (c.kind === "email") return `${channelName(c)} · ${c.target}`;
   try {
-    return `${channelNames[c.kind]} · ${new URL(c.target).host}`;
+    return `${channelName(c)} · ${new URL(c.target).host}`;
   } catch {
-    return channelNames[c.kind];
+    return channelName(c);
   }
 }
 
@@ -224,7 +227,8 @@ const kinds: { value: ChannelKind; label: string; field: string; placeholder: st
 export function ChannelDialog({ open, start = "email", onClose, onSaved }: { open: boolean; start?: ChannelKind; onClose: () => void; onSaved: (c: Channel) => void }) {
   const [kind, setKind] = useState<ChannelKind>(start);
   const [target, setTarget] = useState("");
-  useEffect(() => { if (open) { setTarget(""); setKind(start); } }, [open, start]);
+  const [name, setName] = useState("");
+  useEffect(() => { if (open) { setTarget(""); setName(""); setKind(start); } }, [open, start]);
   const k = kinds.find((x) => x.value === kind)!;
 
   return (
@@ -233,7 +237,7 @@ export function ChannelDialog({ open, start = "email", onClose, onSaved }: { ope
       onClose={onClose}
       title="Add an alert channel"
       submit="Add channel"
-      onSubmit={async () => onSaved(await api<Channel>("POST", "/channels", { kind, target: target.trim() }))}
+      onSubmit={async () => onSaved(await api<Channel>("POST", "/channels", { kind, target: target.trim(), name: name.trim() }))}
     >
       <Segmented<ChannelKind> label="Channel type" options={kinds.map((x) => ({ value: x.value, label: <span className="pb-kind"><ChannelMark kind={x.value} size={14} />{x.label}</span> }))} value={kind} onChange={(v) => { setKind(v); setTarget(""); }} />
       <Field label={k.field} htmlFor="c-target" hint={k.hint}>
@@ -248,110 +252,9 @@ export function ChannelDialog({ open, start = "email", onClose, onSaved }: { ope
           required
         />
       </Field>
-    </FormDialog>
-  );
-}
-
-type Picked = { monitor_id: number; name: string };
-
-/** Create or edit a status page: what it's called, where it lives, and what it shows. */
-export function StatusPageDialog({ open, page, monitors, start, onClose, onSaved }: {
-  open: boolean;
-  page?: StatusPageConfig;
-  monitors: Monitor[];
-  /** A monitor a new page starts with. */
-  start?: number;
-  onClose: () => void;
-  onSaved: (p: StatusPageConfig) => void;
-}) {
-  const [title, setTitle] = useState("");
-  const [slug, setSlug] = useState("");
-  const [description, setDescription] = useState("");
-  const [picked, setPicked] = useState<Picked[]>([]);
-
-  useEffect(() => {
-    if (!open) return;
-    setTitle(page?.title ?? "");
-    setSlug(page?.slug ?? "");
-    setDescription(page?.description ?? "");
-    const first = start ?? (monitors.length === 1 ? monitors[0].id : undefined);
-    setPicked(page?.monitors ?? (first ? [{ monitor_id: first, name: "" }] : []));
-  }, [open, page, monitors, start]);
-
-  const byID = new Map(monitors.map((m) => [m.id, m]));
-  const rest = monitors.filter((m) => !picked.some((p) => p.monitor_id === m.id));
-  const move = (i: number, by: number) => setPicked((list) => {
-    const next = [...list];
-    [next[i], next[i + by]] = [next[i + by], next[i]];
-    return next;
-  });
-
-  return (
-    <FormDialog
-      open={open}
-      title={page ? "Edit status page" : "New status page"}
-      submit={page ? "Save" : "Create page"}
-      onClose={onClose}
-      onSubmit={async () => {
-        const body = { title, slug, description, monitors: picked.filter((p) => byID.has(p.monitor_id)) };
-        onSaved(await api<StatusPageConfig>(page ? "PUT" : "POST", page ? `/status-pages/${page.id}` : "/status-pages", body));
-      }}
-    >
-      <Field label="Title" htmlFor="sp-title">
-        <Input id="sp-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Acme status" maxLength={60} required autoFocus />
+      <Field label="Name" htmlFor="c-name" hint="Optional. Helps when you have more than one.">
+        <Input id="c-name" value={name} onChange={(e) => setName(e.target.value)} placeholder={kind === "email" ? "Work" : "#ops"} maxLength={40} autoComplete="off" />
       </Field>
-      <Field label="Address" htmlFor="sp-slug" hint={slug ? undefined : "Made from the title if you leave it empty."}>
-        <div className="pb-prefixed">
-          <span>/status/</span>
-          <Input id="sp-slug" value={slug} onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-"))} placeholder="acme" maxLength={40} />
-        </div>
-      </Field>
-
-      <Field label="Monitors" hint={picked.length ? "Name them the way visitors know them, like API or Website." : undefined}>
-        <div className="pb-picked">
-          {picked.length > 0 && <div className="pb-picked-list">
-          {picked.map((p, i) => {
-            const m = byID.get(p.monitor_id);
-            if (!m) return null;
-            return (
-              <div key={p.monitor_id} className="pb-picked-row">
-                <SiteIcon url={m.url} size={16} />
-                <Input
-                  value={p.name}
-                  placeholder={siteName(m.url)}
-                  aria-label={`Name for ${siteName(m.url)}`}
-                  maxLength={40}
-                  onChange={(e) => setPicked((list) => list.map((x) => (x.monitor_id === p.monitor_id ? { ...x, name: e.target.value } : x)))}
-                />
-                <IconButton size="sm" aria-label="Move up" disabled={i === 0} onClick={() => move(i, -1)}><ChevronDownIcon size={14} className="pb-flip" /></IconButton>
-                <IconButton size="sm" aria-label="Move down" disabled={i === picked.length - 1} onClick={() => move(i, 1)}><ChevronDownIcon size={14} /></IconButton>
-                <IconButton size="sm" aria-label={`Remove ${siteName(m.url)}`} onClick={() => setPicked((list) => list.filter((x) => x.monitor_id !== p.monitor_id))}><XIcon size={14} /></IconButton>
-              </div>
-            );
-          })}
-          </div>}
-          {rest.length > 0 && (
-            <Select
-              aria-label="Add a monitor"
-              value=""
-              onChange={(e) => setPicked((list) => [...list, { monitor_id: Number(e.target.value), name: "" }])}
-            >
-              <option value="" disabled>{picked.length ? "Add another monitor…" : "Add a monitor…"}</option>
-              {rest.map((m) => <option key={m.id} value={m.id}>{siteName(m.url)}</option>)}
-            </Select>
-          )}
-          {monitors.length === 0 && <p className="pb-muted">Add a monitor first.</p>}
-        </div>
-      </Field>
-
-      <details className="pb-advanced" open={!!page?.description}>
-        <summary>Advanced</summary>
-        <div className="pb-form">
-          <Field label="Description" htmlFor="sp-desc" hint="Shown under the title.">
-            <Textarea id="sp-desc" value={description} onChange={(e) => setDescription(e.target.value)} rows={2} maxLength={200} placeholder="Live status of the Acme apps." />
-          </Field>
-        </div>
-      </details>
     </FormDialog>
   );
 }
@@ -385,8 +288,6 @@ export function PasswordDialog({ open, onClose }: { open: boolean; onClose: () =
 /** Switch a monitor on and off the status pages, or start a page with it. */
 export function MonitorPagesDialog({ open, monitor, onClose }: { open: boolean; monitor: Monitor; onClose: () => void }) {
   const { data: pages, reload } = useApi<StatusPageConfig[]>("/status-pages", 0);
-  const [creating, setCreating] = useState(false);
-
   async function toggle(p: StatusPageConfig, on: boolean) {
     const monitors = on ? [...p.monitors, { monitor_id: monitor.id, name: "" }] : p.monitors.filter((m) => m.monitor_id !== monitor.id);
     await api("PUT", `/status-pages/${p.id}`, { ...p, monitors });
@@ -396,12 +297,12 @@ export function MonitorPagesDialog({ open, monitor, onClose }: { open: boolean; 
   return (
     <>
       <Dialog
-        open={open && !creating}
+        open={open}
         onClose={onClose}
         title="Status pages"
         actions={
           <>
-            <Button variant="ghost" onClick={() => setCreating(true)}>New page</Button>
+            <Button variant="ghost" onClick={() => navigate(`/status-pages/new?monitor=${monitor.id}`)}>New page</Button>
             <Button variant="primary" onClick={onClose}>Done</Button>
           </>
         }
@@ -418,16 +319,7 @@ export function MonitorPagesDialog({ open, monitor, onClose }: { open: boolean; 
           </div>
         )}
       </Dialog>
-      <StatusPageDialog
-        open={open && creating}
-        monitors={[monitor]}
-        start={monitor.id}
-        onClose={() => setCreating(false)}
-        onSaved={(p) => {
-          reload();
-          toast(`${p.title} is live at /status/${p.slug}`, { tone: "success" });
-        }}
-      />
+
     </>
   );
 }

@@ -55,6 +55,7 @@ func (s *Server) Handler() http.Handler {
 
 	auth("GET /api/channels", s.listChannels)
 	auth("POST /api/channels", s.createChannel)
+	auth("PUT /api/channels/{id}", s.renameChannel)
 	auth("DELETE /api/channels/{id}", s.deleteChannel)
 	auth("POST /api/channels/{id}/test", s.testChannel)
 
