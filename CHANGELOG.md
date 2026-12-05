@@ -6,6 +6,8 @@ Notable changes to PingBuddy. The format follows [Keep a Changelog](https://keep
 
 ### Added
 
+- Settings says when a new version is out, with the command that updates your install. PingBuddy asks GitHub once a day, and a switch in Settings turns that off.
+- The install script says which version it updated from and to.
 - Built-in HTTPS: set `DOMAIN` and PingBuddy gets free Let's Encrypt certificates for the dashboard and every status page domain, so no proxy is needed. The install script takes `DOMAIN=` too.
 - `pingbuddy healthcheck`, which Docker now uses, so the health check works with or without `DOMAIN`.
 - Status pages can live on their own domain, like status.acme.com. The page editor shows the DNS record and proxy line to add, and a Check domain button says what's left.

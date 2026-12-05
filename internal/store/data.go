@@ -23,9 +23,26 @@ func (s *Store) RetentionDays(ctx context.Context) (int, error) {
 }
 
 func (s *Store) SetRetentionDays(ctx context.Context, days int) error {
+	return s.setSetting(ctx, "retention_days", strconv.Itoa(days))
+}
+
+// UpdateCheck says whether PingBuddy may ask GitHub for new versions. On by default.
+func (s *Store) UpdateCheck(ctx context.Context) (bool, error) {
+	v, err := s.setting(ctx, "update_check", "on")
+	return v == "on", err
+}
+
+func (s *Store) SetUpdateCheck(ctx context.Context, on bool) error {
+	v := "off"
+	if on {
+		v = "on"
+	}
+	return s.setSetting(ctx, "update_check", v)
+}
+
+func (s *Store) setSetting(ctx context.Context, key, value string) error {
 	_, err := s.db.ExecContext(ctx,
-		`INSERT INTO settings (key, value) VALUES ('retention_days', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
-		strconv.Itoa(days))
+		`INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`, key, value)
 	return err
 }
 

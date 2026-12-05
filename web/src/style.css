@@ -510,3 +510,7 @@ a.pb-row:focus-visible, .pb-stretch:focus-visible { outline: none; box-shadow: i
 .pb-check p[data-tone="up"] { color: var(--sn-success); }
 .pb-check p[data-tone="down"] { color: var(--sn-fg); }
 @media (max-width: 600px) { .pb-dns { grid-template-columns: 1fr; } }
+
+.pb-gear { position: relative; }
+.pb-gear[data-dot]::after { content: ""; position: absolute; top: 7px; right: 7px; width: 7px; height: 7px; border-radius: 50%; background: var(--sn-fg); box-shadow: 0 0 0 2px var(--sn-bg); }
+.pb-update { margin-bottom: var(--sn-s-6); padding: var(--sn-s-4) var(--sn-s-5); }

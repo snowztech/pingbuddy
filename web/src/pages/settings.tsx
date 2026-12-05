@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { ArrowUpRightIcon, BellIcon, Button, DatabaseIcon, IconButton, PlusIcon, Select, TrashIcon, UserIcon } from "@snowztech/ui";
+import { ArrowUpRightIcon, BellIcon, Button, DatabaseIcon, IconButton, PlusIcon, Select, Switch, TrashIcon, UserIcon } from "@snowztech/ui";
 import { CopyButton, toast } from "@snowztech/ui/client";
-import { api, useApi, type Channel, type ChannelKind, type DataInfo } from "../api";
+import { api, useApi, type Channel, type ChannelKind, type DataInfo, type Me } from "../api";
 import { bytes, count, dateTime } from "../format";
 import { ChannelDialog, ChannelMark, channelName, channelNames as names, PasswordDialog } from "../forms";
 import { navigate } from "../router";
@@ -19,14 +19,24 @@ function shown(c: Channel) {
   }
 }
 
+const repo = "https://github.com/snowztech/pingbuddy";
+
+// The command that updates each kind of install, as the server reports it.
+const updateCommands: Record<string, string> = {
+  docker: "docker compose pull && docker compose up -d",
+  script: "curl -fsSL https://raw.githubusercontent.com/snowztech/pingbuddy/main/install.sh | sh",
+};
+
 export function SettingsPage() {
+  const { data: me, reload } = useApi<Me>("/me", 0);
   return (
     <>
       <PageHeader title="Settings" />
+      {me?.update && <UpdateNotice me={me} />}
       <div className="pb-sections">
         <AlertsSection />
         <DataSection />
-        <AccountSection />
+        <AccountSection me={me} reload={reload} />
       </div>
     </>
   );
@@ -230,9 +240,33 @@ function DataSection() {
   );
 }
 
-function AccountSection() {
-  const { data: me } = useApi<{ email: string; version: string; domain: string }>("/me", 0);
+function UpdateNotice({ me }: { me: Me }) {
+  const command = updateCommands[me.install];
+  return (
+    <div className="pb-card pb-update">
+      <div className="pb-setting-text">
+        <b>PingBuddy {me.update} is out</b>
+        <span>
+          {command ? "Run this on your server to update. Your data and settings stay." : "Your data and settings stay."}{" "}
+          <span className="pb-links">
+            <a className="pb-link" href={`${repo}/releases/tag/${me.update}`} target="_blank" rel="noopener">What's new <ArrowUpRightIcon size={12} /></a>
+            <a className="pb-link" href={`${repo}#updating`} target="_blank" rel="noopener">{command ? "Other ways" : "How to update"} <ArrowUpRightIcon size={12} /></a>
+          </span>
+        </span>
+      </div>
+      {command && <div className="pb-code"><code>{command}</code><CopyButton value={command} size={14} /></div>}
+    </div>
+  );
+}
+
+function AccountSection({ me, reload }: { me?: Me; reload: () => void }) {
   const [password, setPassword] = useState(false);
+
+  async function setUpdateCheck(check: boolean) {
+    await api("PUT", "/me/update-check", { check });
+    reload();
+    dispatchEvent(new Event("pingbuddy:me"));
+  }
 
   async function signOut() {
     await api("POST", "/logout");
@@ -258,6 +292,9 @@ function AccountSection() {
           <a className="pb-link" href="https://github.com/snowztech/pingbuddy" target="_blank" rel="noopener">GitHub <ArrowUpRightIcon size={12} /></a>
         </span>}>
           <span className="pb-setting-value pb-mono">{me?.version}</span>
+        </Setting>
+        <Setting label="Check for updates" hint="Asks GitHub once a day if a new version is out.">
+          <Switch checked={me?.update_check ?? true} onChange={(e) => setUpdateCheck(e.target.checked)} aria-label="Check for updates" />
         </Setting>
       </div>
       <PasswordDialog open={password} onClose={() => setPassword(false)} />

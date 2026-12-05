@@ -23,7 +23,7 @@ RUN apk add --no-cache ca-certificates tzdata \
 
 COPY --from=builder /out/pingbuddy /usr/local/bin/pingbuddy
 
-ENV DATA_DIR=/data
+ENV DATA_DIR=/data PINGBUDDY_INSTALL=docker
 USER pingbuddy
 VOLUME /data
 EXPOSE 8080 80 443

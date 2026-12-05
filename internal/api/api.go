@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"strconv"
 	"sync"
+	"sync/atomic"
 
 	"github.com/snowztech/pingbuddy/internal/notify"
 	"github.com/snowztech/pingbuddy/internal/store"
@@ -27,6 +28,9 @@ type Server struct {
 	// set with DOMAIN. Empty when a proxy does it.
 	Domain string
 
+	install string       // how it was installed, for the update command
+	latest  atomic.Value // the latest release's tag, a string
+
 	// instance tells this PingBuddy apart from any other server, so a domain
 	// check knows the domain really reaches it.
 	instance string
@@ -37,7 +41,7 @@ type Server struct {
 }
 
 func New(s *store.Store, mail notify.Mail, version string) *Server {
-	srv := &Server{store: s, mail: mail, version: version, instance: rand.Text()}
+	srv := &Server{store: s, mail: mail, version: version, instance: rand.Text(), install: installKind()}
 	if has, err := s.HasUser(context.Background()); err == nil && !has {
 		srv.setupCode = newCode()
 		log.Printf("no account yet, create it in the dashboard with setup code: %s", srv.setupCode)
@@ -62,6 +66,7 @@ func (s *Server) Handler() http.Handler {
 	auth := func(pattern string, h http.HandlerFunc) { mux.Handle(pattern, s.requireUser(h)) }
 	auth("GET /api/me", s.me)
 	auth("PUT /api/me/password", s.changePassword)
+	auth("PUT /api/me/update-check", s.setUpdateCheck)
 
 	auth("GET /api/monitors", s.listMonitors)
 	auth("POST /api/monitors", s.createMonitor)
