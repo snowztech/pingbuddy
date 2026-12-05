@@ -40,6 +40,8 @@ Open `http://your-server:8080` and create your admin account. For your own domai
 
 Prefer no Docker? Download the binary for your platform from [Releases](https://github.com/snowztech/pingbuddy/releases) and run it under systemd.
 
+Forgot your password? Click **Forgot password?** on the sign-in page. The reset code goes to your email if SMTP is set up, and always to PingBuddy's log (`docker logs pingbuddy`, or the logs tab in Coolify). No access to either? `pingbuddy reset-password` on the server prints a new password.
+
 ## What it does
 
 - **Uptime checks.** HTTP(S) with an expected status and text. TCP ports and SSL expiry are coming soon.

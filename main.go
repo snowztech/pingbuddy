@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strconv"
 	"sync"
 	"syscall"
@@ -29,6 +30,7 @@ const usage = `PingBuddy watches your sites and runs your scheduled jobs.
 Usage:
   pingbuddy                 start the server and dashboard
   pingbuddy backup <file>   write a copy of the database to file, safe while the server runs
+  pingbuddy reset-password  set a new random password and sign out everywhere
   pingbuddy version         print the version
 
 Settings come from environment variables, see the README.
@@ -45,6 +47,8 @@ func main() {
 		err = run()
 	case "backup":
 		err = backup(os.Args[2:])
+	case "reset-password":
+		err = resetPassword()
 	case "version", "--version", "-v":
 		fmt.Println(version)
 	case "help", "--help", "-h":
@@ -69,7 +73,7 @@ func backup(args []string) error {
 	if _, err := os.Stat(out); err == nil {
 		return fmt.Errorf("%s already exists, pick a new name like pingbuddy-$(date +%%F).db", out)
 	}
-	db, err := store.Open(envOr("DATA_DIR", "data"))
+	db, err := openData()
 	if err != nil {
 		return err
 	}
@@ -78,6 +82,33 @@ func backup(args []string) error {
 		return err
 	}
 	fmt.Println("backed up to", out)
+	return nil
+}
+
+// openData opens the database of a server that already ran, for the commands
+// that work on it. A wrong DATA_DIR gets a hint, not a SQLite error.
+func openData() (*store.Store, error) {
+	dir := envOr("DATA_DIR", "data")
+	if _, err := os.Stat(filepath.Join(dir, "pingbuddy.db")); err != nil {
+		return nil, fmt.Errorf("no pingbuddy.db in %s, set DATA_DIR to the folder the server uses", dir)
+	}
+	return store.Open(dir)
+}
+
+func resetPassword() error {
+	db, err := openData()
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	email, password, err := api.ResetPassword(context.Background(), db)
+	if errors.Is(err, store.ErrNotFound) {
+		return errors.New("no account yet, open the dashboard to create one")
+	}
+	if err != nil {
+		return err
+	}
+	fmt.Printf("New password for %s:\n\n  %s\n\nSign in with it, then pick your own in Settings. Every browser was signed out.\n", email, password)
 	return nil
 }
 
