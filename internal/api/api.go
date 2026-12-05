@@ -67,6 +67,8 @@ func (s *Server) Handler() http.Handler {
 	auth("GET /api/me", s.me)
 	auth("PUT /api/me/password", s.changePassword)
 	auth("PUT /api/me/update-check", s.setUpdateCheck)
+	auth("GET /api/email", s.getEmail)
+	auth("PUT /api/email", s.setEmail)
 
 	auth("GET /api/monitors", s.listMonitors)
 	auth("POST /api/monitors", s.createMonitor)

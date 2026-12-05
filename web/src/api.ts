@@ -148,3 +148,6 @@ export interface StatusPageConfig {
 }
 
 export type Me = { email: string; version: string; domain: string; update: string; update_check: boolean; install: string };
+
+/** How PingBuddy sends email. Keys and passwords never come back from the server. */
+export type EmailSetup = { source: "" | "file" | "dashboard"; provider: "resend" | "smtp"; from: string; smtp_host: string; smtp_port: number; smtp_username: string };

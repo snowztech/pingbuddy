@@ -114,7 +114,8 @@ DATA_DIR=$data_dir
 # Leave it out when a proxy like Caddy or Traefik already does HTTPS.
 # DOMAIN=pingbuddy.example.com
 
-# Email, for email alerts and password reset codes. Optional.
+# Email, for email alerts and password reset codes. Optional, and easier from
+# the dashboard, under Settings → Email. Set here, it wins over the dashboard.
 # The easy way is Resend (https://resend.com):
 # EMAIL_FROM=alerts@your-domain.com
 # RESEND_API_KEY=re_your_api_key
