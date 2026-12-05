@@ -3,6 +3,8 @@ package store
 import (
 	"context"
 	"fmt"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 )
@@ -98,5 +100,74 @@ func TestAlertChannels(t *testing.T) {
 	m, _ := db.GetMonitor(ctx, picked, time.Now())
 	if m.AlertAll || len(m.Channels) != 0 {
 		t.Fatalf("monitor %+v, want alert_all off and no channels left", m)
+	}
+}
+
+func TestRetentionPruneAndBackup(t *testing.T) {
+	dir := t.TempDir()
+	db, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	ctx := t.Context()
+
+	if days, _ := db.RetentionDays(ctx); days != DefaultRetentionDays {
+		t.Fatalf("retention %d, want the default %d", days, DefaultRetentionDays)
+	}
+	db.SetRetentionDays(ctx, 30)
+	db.SetRetentionDays(ctx, 7)
+	if days, _ := db.RetentionDays(ctx); days != 7 {
+		t.Fatalf("retention %d after setting it twice, want 7", days)
+	}
+
+	now := time.Now()
+	id, _ := db.AddMonitor(ctx, Monitor{URL: "https://a.example", IntervalMinutes: 5, AlertAll: true})
+	db.RecordCheck(ctx, Check{MonitorID: id, At: now.AddDate(0, 0, -10), Up: true})
+	db.RecordCheck(ctx, Check{MonitorID: id, At: now, Up: true})
+
+	if n, err := db.Prune(ctx, now.AddDate(0, 0, -7)); err != nil || n != 1 {
+		t.Fatalf("prune removed %d (%v), want the one old check", n, err)
+	}
+	st, err := db.Stats(ctx)
+	if err != nil || st.Checks != 1 || st.SizeBytes == 0 || st.OldestCheck == nil {
+		t.Fatalf("stats %+v (%v), want one check, a size and an oldest check", st, err)
+	}
+
+	backup := filepath.Join(t.TempDir(), "copy")
+	if err := os.MkdirAll(backup, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Backup(ctx, filepath.Join(backup, "pingbuddy.db")); err != nil {
+		t.Fatal(err)
+	}
+	restored, err := Open(backup)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer restored.Close()
+	if st, _ := restored.Stats(ctx); st.Checks != 1 {
+		t.Fatalf("backup has %d checks, want 1", st.Checks)
+	}
+	if days, _ := restored.RetentionDays(ctx); days != 7 {
+		t.Fatalf("backup keeps retention %d, want 7", days)
+	}
+
+	other, _ := db.AddMonitor(ctx, Monitor{URL: "https://b.example", IntervalMinutes: 5, AlertAll: true})
+	db.RecordCheck(ctx, Check{MonitorID: other, At: now, Up: true})
+	if err := db.ClearHistory(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	if st, _ := db.Stats(ctx); st.Checks != 1 {
+		t.Fatalf("%d checks after clearing one monitor, want the other monitor's 1", st.Checks)
+	}
+	if err := db.ClearHistory(ctx, 0); err != nil {
+		t.Fatal(err)
+	}
+	if st, _ := db.Stats(ctx); st.Checks != 0 || st.OldestCheck != nil {
+		t.Fatalf("stats %+v after clearing everything, want no checks", st)
+	}
+	if list, _ := db.Monitors(ctx, now); len(list) != 2 {
+		t.Fatalf("%d monitors after clearing history, want both kept", len(list))
 	}
 }

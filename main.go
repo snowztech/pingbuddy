@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"os"
@@ -23,10 +24,61 @@ import (
 // Set at build time with -ldflags "-X main.version=v1.2.3".
 var version = "dev"
 
+const usage = `PingBuddy watches your sites and runs your scheduled jobs.
+
+Usage:
+  pingbuddy                 start the server and dashboard
+  pingbuddy backup <file>   write a copy of the database to file, safe while the server runs
+  pingbuddy version         print the version
+
+Settings come from environment variables, see the README.
+`
+
 func main() {
-	if err := run(); err != nil {
-		log.Fatal(err)
+	cmd := ""
+	if len(os.Args) > 1 {
+		cmd = os.Args[1]
 	}
+	var err error
+	switch cmd {
+	case "":
+		err = run()
+	case "backup":
+		err = backup(os.Args[2:])
+	case "version", "--version", "-v":
+		fmt.Println(version)
+	case "help", "--help", "-h":
+		fmt.Print(usage)
+	default:
+		fmt.Fprint(os.Stderr, usage)
+		os.Exit(2)
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "pingbuddy:", err)
+		os.Exit(1)
+	}
+}
+
+// backup copies the database for cron jobs and scripts, so nobody has to
+// remember to click Download backup.
+func backup(args []string) error {
+	if len(args) != 1 {
+		return errors.New("usage: pingbuddy backup <file>")
+	}
+	out := args[0]
+	if _, err := os.Stat(out); err == nil {
+		return fmt.Errorf("%s already exists, pick a new name like pingbuddy-$(date +%%F).db", out)
+	}
+	db, err := store.Open(envOr("DATA_DIR", "data"))
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	if err := db.Backup(context.Background(), out); err != nil {
+		return err
+	}
+	fmt.Println("backed up to", out)
+	return nil
 }
 
 func run() error {
@@ -56,6 +108,7 @@ func run() error {
 	var wg sync.WaitGroup
 	wg.Go(func() { monitor.New(db, alerter(db, smtp), userAgent).Run(ctx) })
 	wg.Go(func() { jobs.New(db, userAgent).Run(ctx) })
+	wg.Go(func() { prune(ctx, db) })
 
 	srv := &http.Server{Addr: ":" + envOr("PORT", "8080"), Handler: routes(api.New(db, smtp).Handler())}
 	go func() {
@@ -110,4 +163,29 @@ func routes(apiHandler http.Handler) http.Handler {
 	mux.Handle("/healthz", apiHandler)
 	mux.Handle("/", web.Handler())
 	return mux
+}
+
+// prune deletes history older than the retention setting, now and every hour,
+// so the database stays the size the user picked.
+func prune(ctx context.Context, db *store.Store) {
+	tick := time.NewTicker(time.Hour)
+	defer tick.Stop()
+	for {
+		days, err := db.RetentionDays(ctx)
+		if err == nil {
+			var n int64
+			n, err = db.Prune(ctx, time.Now().AddDate(0, 0, -days))
+			if n > 0 {
+				log.Printf("prune: removed %d rows older than %d days", n, days)
+			}
+		}
+		if err != nil && ctx.Err() == nil {
+			log.Printf("prune: %v", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+		}
+	}
 }

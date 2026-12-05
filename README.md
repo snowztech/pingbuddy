@@ -55,6 +55,25 @@ Everything has a default, so none of these are needed to start.
 | `SMTP_USERNAME`, `SMTP_PASSWORD` | | SMTP login. |
 | `SMTP_FROM` | | Address alerts are sent from. |
 
+## Your data
+
+Everything PingBuddy knows is in one SQLite file, `pingbuddy.db` in `DATA_DIR`. Settings → Data shows how big it is and how far back it goes.
+
+- **History** is kept for 90 days by default. Pick 7 days to a year in Settings. Older checks and job runs are deleted every hour.
+- **Backup:** Settings → Download backup gives you a copy that's safe to take while PingBuddy runs. For a nightly backup, run the same thing from cron:
+
+  ```sh
+  # Docker
+  docker exec pingbuddy pingbuddy backup /data/backup-$(date +%F).db
+  # Binary, with the same DATA_DIR the server uses
+  DATA_DIR=/var/lib/pingbuddy pingbuddy backup /backups/pingbuddy-$(date +%F).db
+  ```
+
+  Copying the folder by hand works too, but only while PingBuddy is stopped.
+- **Restore:** stop PingBuddy, put the backup in `DATA_DIR` as `pingbuddy.db`, and start it again.
+- **Start fresh:** Settings → Delete all history wipes every check and job run but keeps your monitors, jobs and channels. A single monitor has Clear history in its menu.
+- **Move it:** stop PingBuddy, move the folder, point `DATA_DIR` at the new place, start it again.
+
 ## Build from source
 
 You need Go 1.26 or later and Node 24 for the dashboard.
