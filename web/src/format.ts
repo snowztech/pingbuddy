@@ -68,11 +68,11 @@ export const stateColor: Record<State, string> = {
 };
 
 export const intervals = [
-  { value: 1, label: "Every minute" },
-  { value: 5, label: "Every 5 minutes" },
-  { value: 15, label: "Every 15 minutes" },
-  { value: 30, label: "Every 30 minutes" },
-  { value: 60, label: "Every hour" },
+  { value: 1, short: "minute" },
+  { value: 5, short: "5 minutes" },
+  { value: 15, short: "15 minutes" },
+  { value: 30, short: "30 minutes" },
+  { value: 60, short: "hour" },
 ];
 
 export const schedules = [

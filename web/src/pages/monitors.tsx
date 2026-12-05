@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { Button, Callout, IconButton, Pulse } from "@snowztech/ui";
 import { Menu, toast } from "@snowztech/ui/client";
-import { api, useApi, type Channel, type Check, type Day, type Monitor } from "../api";
-import { DayBars, ResponseChart } from "../charts";
+import { api, monitorInput, useApi, type Channel, type Check, type Day, type Monitor } from "../api";
+import { DayBars, MiniBars, ResponseChart } from "../charts";
 import { MonitorDialog } from "../forms";
 import { monitorState, ms, percent, relative, siteName, stateColor, stateLabel, time } from "../format";
 import { Link, navigate } from "../router";
@@ -92,7 +92,7 @@ function MonitorRow({ m }: { m: Monitor }) {
             {last && state !== "paused" ? ` · ${relative(last.at)}` : ""}
           </span>
         </span>
-        <span className="pb-row-bars">{days && <DayBars days={days} count={30} compact />}</span>
+        <span className="pb-row-bars">{days && <MiniBars days={days} />}</span>
         <span className="pb-row-num">
           <b>{percent(m.uptime.day)}</b>
           <small>24h</small>
@@ -120,8 +120,7 @@ export function MonitorPage({ id }: { id: string }) {
   const failed = (checks ?? []).filter((c) => !c.up);
 
   async function setPaused(paused: boolean) {
-    const { url, interval_minutes, expect_status, expect_body } = m!;
-    await api("PUT", `/monitors/${id}`, { url, interval_minutes, expect_status, expect_body, paused });
+    await api("PUT", `/monitors/${id}`, monitorInput({ ...m!, paused }));
     reload();
     reloadChecks();
     toast(paused ? "Paused. No checks and no alerts until you resume." : "Resumed. Checking now.");
@@ -168,18 +167,16 @@ export function MonitorPage({ id }: { id: string }) {
       </div>
 
       <section className="pb-panel">
-        <h2>Response time</h2>
-        {checks ? <ResponseChart checks={checks} /> : <div className="pb-skeleton" style={{ height: 180 }} />}
+        {checks ? <ResponseChart checks={checks} /> : <div className="pb-skeleton" style={{ height: 240 }} />}
       </section>
 
       <section className="pb-panel">
-        <h2>Last 90 days</h2>
-        {days ? <DayBars days={days} /> : <div className="pb-skeleton" style={{ height: 60 }} />}
+        {days ? <DayBars days={days} /> : <div className="pb-skeleton" style={{ height: 90 }} />}
       </section>
 
       <section className="pb-panel">
-        <h2>Failed checks · 24h</h2>
-        {checks && failed.length === 0 && <p className="pb-muted">None. Every check in the last 24 hours passed.</p>}
+        <div className="pb-panel-title"><h2>Failed checks · 24h</h2></div>
+        {checks && failed.length === 0 && <p className="pb-muted">None. Every check passed.</p>}
         {failed.length > 0 && (
           <ul className="pb-events">
             {failed.slice(0, 20).map((c) => (

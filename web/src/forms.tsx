@@ -1,7 +1,7 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
-import { Button, Field, Input, Select } from "@snowztech/ui";
+import { Button, Field, Input, Select, Switch } from "@snowztech/ui";
 import { Dialog, Segmented } from "@snowztech/ui/client";
-import { api, type Channel, type ChannelKind, type Job, type Monitor } from "./api";
+import { api, useApi, type Channel, type ChannelKind, type Job, type Monitor } from "./api";
 import { intervals, schedules, withScheme } from "./format";
 
 /** A dialog around one form: Enter submits, the server's error shows inline, Cancel closes. */
@@ -54,23 +54,42 @@ function FormDialog({ open, title, submit, onClose, onSubmit, children }: {
   );
 }
 
+const channelNames: Record<ChannelKind, string> = { email: "Email", discord: "Discord", slack: "Slack", webhook: "Webhook" };
+
+/** "Email · me@example.com", short enough for one line. */
+export function channelLabel(c: Channel) {
+  if (c.kind === "email") return `Email · ${c.target}`;
+  try {
+    return `${channelNames[c.kind]} · ${new URL(c.target).host}`;
+  } catch {
+    return channelNames[c.kind];
+  }
+}
+
 export function MonitorDialog({ open, monitor, onClose, onSaved }: {
   open: boolean;
   monitor?: Monitor;
   onClose: () => void;
   onSaved: (m: Monitor) => void;
 }) {
+  const { data: channels } = useApi<Channel[]>("/channels", 0);
   const [url, setUrl] = useState("");
   const [every, setEvery] = useState(5);
   const [status, setStatus] = useState("");
   const [body, setBody] = useState("");
+  const [alertAll, setAlertAll] = useState(true);
+  const [picked, setPicked] = useState<number[]>([]);
   useEffect(() => {
     if (!open) return;
     setUrl(monitor?.url ?? "");
     setEvery(monitor?.interval_minutes ?? 5);
     setStatus(monitor?.expect_status ? String(monitor.expect_status) : "");
     setBody(monitor?.expect_body ?? "");
+    setAlertAll(monitor?.alert_all ?? true);
+    setPicked(monitor?.channels ?? []);
   }, [open, monitor]);
+
+  const toggle = (id: number, on: boolean) => setPicked((p) => (on ? [...p, id] : p.filter((x) => x !== id)));
 
   return (
     <FormDialog
@@ -85,26 +104,49 @@ export function MonitorDialog({ open, monitor, onClose, onSaved }: {
           expect_status: Number(status) || 0,
           expect_body: body.trim(),
           paused: monitor?.paused ?? false,
+          alert_all: alertAll,
+          channels: alertAll ? [] : picked,
         };
         onSaved(monitor ? await api<Monitor>("PUT", `/monitors/${monitor.id}`, input) : await api<Monitor>("POST", "/monitors", input));
       }}
     >
-      <Field label="URL" htmlFor="m-url" hint="The page PingBuddy loads. A health endpoint works best.">
-        <Input id="m-url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://example.com" inputMode="url" autoComplete="off" spellCheck={false} required />
+      <Field label="URL" htmlFor="m-url">
+        <Input id="m-url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="example.com" inputMode="url" autoComplete="off" spellCheck={false} required />
       </Field>
-      <Field label="Check" htmlFor="m-every">
+
+      <Field label="Check every" htmlFor="m-every">
         <Select id="m-every" value={every} onChange={(e) => setEvery(Number(e.target.value))}>
-          {intervals.map((i) => <option key={i.value} value={i.value}>{i.label.toLowerCase()}</option>)}
+          {intervals.map((i) => <option key={i.value} value={i.value}>{i.short}</option>)}
         </Select>
       </Field>
+
+      {channels && channels.length > 0 && (
+        <fieldset className="pb-fieldset">
+          <legend className="sn-label">Alerts</legend>
+          <Segmented<"all" | "some">
+            label="Alerts"
+            options={[{ value: "all", label: "All channels" }, { value: "some", label: "Choose" }]}
+            value={alertAll ? "all" : "some"}
+            onChange={(v) => setAlertAll(v === "all")}
+          />
+          {!alertAll && (
+            <div className="pb-choices">
+              {channels.map((c) => (
+                <Switch key={c.id} label={channelLabel(c)} checked={picked.includes(c.id)} onChange={(e) => toggle(c.id, e.target.checked)} />
+              ))}
+              {picked.length === 0 && <p className="pb-warn-text">No channel picked, so nobody hears about this one.</p>}
+            </div>
+          )}
+        </fieldset>
+      )}
+
       <details className="pb-advanced" open={!!(monitor?.expect_status || monitor?.expect_body)}>
-        <summary>When does it count as up?</summary>
+        <summary>Advanced</summary>
         <div className="pb-form">
-          <p className="pb-muted">By default, any answer below 400 counts as up, and so do 401 and 403, since a login page still means the site is there.</p>
-          <Field label="Expected status" htmlFor="m-status" hint="Only this status counts as up. Leave empty for the default.">
+          <Field label="Expected status" htmlFor="m-status" hint="Empty means any status below 400.">
             <Input id="m-status" value={status} onChange={(e) => setStatus(e.target.value.replace(/\D/g, ""))} placeholder="200" inputMode="numeric" maxLength={3} />
           </Field>
-          <Field label="Page must contain" htmlFor="m-body" hint="Text that must be in the response, like ok.">
+          <Field label="Page must contain" htmlFor="m-body">
             <Input id="m-body" value={body} onChange={(e) => setBody(e.target.value)} placeholder="ok" autoComplete="off" />
           </Field>
         </div>
@@ -141,8 +183,8 @@ export function JobDialog({ open, job, onClose, onSaved }: {
         onSaved(job ? await api<Job>("PUT", `/jobs/${job.id}`, input) : await api<Job>("POST", "/jobs", input));
       }}
     >
-      <Field label="URL to call" htmlFor="j-url" hint="PingBuddy sends a GET request. Any answer below 400 counts as a success.">
-        <Input id="j-url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://example.com/cron/cleanup" inputMode="url" autoComplete="off" spellCheck={false} required />
+      <Field label="URL to call" htmlFor="j-url" hint="A GET request. Any status below 400 is a success.">
+        <Input id="j-url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="example.com/cron/cleanup" inputMode="url" autoComplete="off" spellCheck={false} required />
       </Field>
       <Field label="Run" htmlFor="j-when">
         <Select id="j-when" value={preset} onChange={(e) => setPreset(e.target.value)}>
@@ -151,7 +193,7 @@ export function JobDialog({ open, job, onClose, onSaved }: {
         </Select>
       </Field>
       {preset === "custom" && (
-        <Field label="Cron expression" htmlFor="j-cron" hint="Five fields: minute, hour, day of month, month, day of week. Times are the server's.">
+        <Field label="Cron expression" htmlFor="j-cron" hint="minute · hour · day · month · weekday, in server time">
           <Input id="j-cron" className="pb-mono" value={cron} onChange={(e) => setCron(e.target.value)} placeholder="30 2 * * *" autoComplete="off" spellCheck={false} required />
         </Field>
       )}
@@ -160,10 +202,10 @@ export function JobDialog({ open, job, onClose, onSaved }: {
 }
 
 const kinds: { value: ChannelKind; label: string; field: string; placeholder: string; hint: string }[] = [
-  { value: "email", label: "Email", field: "Email address", placeholder: "you@example.com", hint: "Needs SMTP set up on the server." },
-  { value: "discord", label: "Discord", field: "Webhook URL", placeholder: "https://discord.com/api/webhooks/…", hint: "In Discord: channel settings, Integrations, Webhooks, New Webhook, Copy URL." },
-  { value: "slack", label: "Slack", field: "Webhook URL", placeholder: "https://hooks.slack.com/services/…", hint: "Create an incoming webhook in your Slack app and copy its URL." },
-  { value: "webhook", label: "Webhook", field: "URL", placeholder: "https://example.com/hooks/pingbuddy", hint: "PingBuddy POSTs JSON: url, up, error, at." },
+  { value: "email", label: "Email", field: "Email address", placeholder: "you@example.com", hint: "Needs SMTP on the server." },
+  { value: "discord", label: "Discord", field: "Webhook URL", placeholder: "https://discord.com/api/webhooks/…", hint: "Channel settings → Integrations → Webhooks." },
+  { value: "slack", label: "Slack", field: "Webhook URL", placeholder: "https://hooks.slack.com/services/…", hint: "An incoming webhook from your Slack app." },
+  { value: "webhook", label: "Webhook", field: "URL", placeholder: "https://example.com/hooks/pingbuddy", hint: "Gets a JSON POST on every alert." },
 ];
 
 export function ChannelDialog({ open, onClose, onSaved }: { open: boolean; onClose: () => void; onSaved: (c: Channel) => void }) {

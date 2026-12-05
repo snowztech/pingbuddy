@@ -14,10 +14,18 @@ export interface Monitor {
   expect_status: number;
   expect_body: string;
   paused: boolean;
+  alert_all: boolean;
+  channels: number[];
   status: "pending" | "up" | "down";
   next_check: string;
   last_check: Check | null;
   uptime: { day: number | null; week: number | null; month: number | null };
+}
+
+/** The fields PUT /monitors/{id} takes, from a monitor. */
+export function monitorInput(m: Monitor) {
+  const { url, interval_minutes, expect_status, expect_body, paused, alert_all, channels } = m;
+  return { url, interval_minutes, expect_status, expect_body, paused, alert_all, channels };
 }
 
 export interface Day {

@@ -78,7 +78,6 @@ export function JobPage({ id }: { id: string }) {
 
   if (error && !j) return <LoadError error={error} retry={reload} />;
   if (!j) return <Loading rows={2} />;
-  const failed = runs?.filter((r) => !r.ok).length ?? 0;
 
   return (
     <>
@@ -103,23 +102,18 @@ export function JobPage({ id }: { id: string }) {
       </PageHeader>
 
       <section className="pb-panel">
-        <h2>Last {runs?.length || ""} runs</h2>
-        {runs && runs.length === 0 && <p className="pb-muted">No runs yet. The first one is {relative(j.next_run)}.</p>}
-        {runs && runs.length > 0 && (
+        {runs && runs.length === 0 && (
           <>
-            <RunBars runs={runs} />
-            <div className="pb-chart-foot">
-              <span>Oldest</span>
-              <span><b>{failed ? `${failed} failed` : "All succeeded"}</b></span>
-              <span>Latest</span>
-            </div>
+            <div className="pb-panel-title"><h2>Runs</h2></div>
+            <p className="pb-muted">No runs yet. The first one is {relative(j.next_run)}.</p>
           </>
         )}
+        {runs && runs.length > 0 && <RunBars runs={runs} />}
       </section>
 
       {runs && runs.length > 0 && (
         <section className="pb-panel">
-          <h2>History</h2>
+          <div className="pb-panel-title"><h2>History</h2></div>
           <div className="sn-table-wrap">
             <table className="sn-table">
               <thead>
