@@ -32,6 +32,7 @@ It runs as a single Go binary with the dashboard built in. Data lives in one SQL
 - **Heartbeats.** Your backup script or cron job pings PingBuddy when it works. No ping in time, you get an alert.
 - **Scheduled jobs.** PingBuddy calls a URL on a schedule, as a GET or a POST with a body and headers like `Authorization`, and keeps the history.
 - **Alerts you can trust.** Down only after a few failed tries in a row, one alert per outage, a notice when it's back.
+- **Set up from the dashboard.** Email sending, custom domains with automatic HTTPS, updates and logs. No config file to edit.
 
 <table>
   <tr>
@@ -51,6 +52,24 @@ It runs as a single Go binary with the dashboard built in. Data lives in one SQL
   <tr>
     <td align="center">Every check, with response times and 90 days of history.</td>
     <td align="center">A public status page, with your logo, for your users.</td>
+  </tr>
+  <tr>
+    <td width="50%">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/jobs-dark.png">
+    <img src="assets/screenshots/jobs-light.png" alt="The Jobs page: scheduled POST and GET calls with their last status, and a nightly backup that pings in">
+  </picture>
+    </td>
+    <td width="50%">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/domain-dark.png">
+    <img src="assets/screenshots/domain-light.png" alt="Putting a status page on status.acme.com: one CNAME record to add, then PingBuddy gets the HTTPS certificate">
+  </picture>
+    </td>
+  </tr>
+  <tr>
+    <td align="center">Scheduled calls and cron jobs that check in, in one list.</td>
+    <td align="center">Your own domain: one DNS record, HTTPS comes on its own.</td>
   </tr>
 </table>
 
