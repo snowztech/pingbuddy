@@ -68,7 +68,7 @@ Forgot your password? Click **Forgot password?** on the sign-in page. The reset 
 ## What it does
 
 - **Uptime checks.** HTTP(S) with an expected status and text. TCP ports and SSL expiry are coming soon.
-- **Heartbeats** *(coming soon)*. Your backup script calls a URL when it finishes. No call in time, you get an alert.
+- **Heartbeats.** Your backup script calls a URL when it finishes. No call in time, you get an alert.
 - **Scheduled jobs.** Call a URL on a schedule, as a GET or a POST with a body and headers like `Authorization`, keep the run history, and hear about it when a run fails.
 - **Alerts you can trust.** Down only after a few failed tries in a row, one alert per outage, a notice when it's back. Telegram and ntfy are coming soon.
 - **Status pages.** A public page for one or several services.
@@ -129,6 +129,16 @@ Everything PingBuddy knows is in one SQLite file, `pingbuddy.db` in `DATA_DIR`. 
 - **Restore:** stop PingBuddy, put the backup in `DATA_DIR` as `pingbuddy.db`, and start it again.
 - **Start fresh:** Settings → Delete all history wipes every check and job run but keeps your monitors, jobs and channels. A single monitor has Clear history in its menu.
 - **Move it:** stop PingBuddy, move the folder, point `DATA_DIR` at the new place, start it again.
+
+## Heartbeats
+
+For a cron job or script PingBuddy can't call, flip it around: the job pings PingBuddy when it works. Under Jobs, choose Add job, then Wait for a ping. Pick the same schedule as the job and how late it may run. PingBuddy shows a ping command to add to the end of the job's line:
+
+```
+0 3 * * *  /usr/local/bin/backup.sh && curl -fsS -m 10 --retry 3 https://status.example.com/ping/<token>
+```
+
+The `&&` means a failed run doesn't ping. A missed ping alerts every channel, and the next ping that comes tells you it works again.
 
 ## Who watches PingBuddy?
 

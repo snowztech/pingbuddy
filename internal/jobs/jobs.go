@@ -1,8 +1,10 @@
 // Package jobs calls URLs on a cron schedule and keeps the history of each run.
+// It also watches heartbeats: jobs that run elsewhere and ping PingBuddy.
 package jobs
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -60,11 +62,7 @@ func (r *Runner) Run(ctx context.Context) {
 		}
 		for _, job := range due {
 			// Move the next run first, so a job slower than its schedule isn't started twice.
-			next, err := Next(job.Schedule, now)
-			if err != nil {
-				log.Printf("jobs: job %d has a bad schedule %q: %v", job.ID, job.Schedule, err)
-				next = now.Add(24 * time.Hour)
-			}
+			next := deadline(job, now)
 			if err := r.store.SetNextRun(ctx, job.ID, next); err != nil {
 				log.Printf("jobs: %v", err)
 				continue
@@ -85,14 +83,29 @@ func (r *Runner) Run(ctx context.Context) {
 	}
 }
 
+// deadline is when a job runs next after t. For a heartbeat it's when its next
+// ping is late: the next scheduled run plus the grace time.
+func deadline(job store.Job, t time.Time) time.Time {
+	next, err := Next(job.Schedule, t)
+	if err != nil {
+		log.Printf("jobs: job %d has a bad schedule %q: %v", job.ID, job.Schedule, err)
+		return t.Add(24 * time.Hour)
+	}
+	return next.Add(time.Duration(job.GraceMinutes) * time.Minute)
+}
+
 func (r *Runner) runAndRecord(ctx context.Context, job store.Job) {
 	run := r.run(ctx, job)
 	if ctx.Err() != nil {
 		return
 	}
+	r.record(ctx, job, run)
+}
+
+func (r *Runner) record(ctx context.Context, job store.Job, run store.JobRun) {
 	wasOK, ran, lastErr := r.store.LastRunOK(ctx, job.ID)
 	if err := r.store.RecordRun(ctx, run); err != nil {
-		log.Printf("jobs: record %s: %v", job.URL, err)
+		log.Printf("jobs: record job %d: %v", job.ID, err)
 		return
 	}
 	if lastErr != nil {
@@ -102,12 +115,47 @@ func (r *Runner) runAndRecord(ctx context.Context, job store.Job) {
 	// One alert when a job starts failing, one when it works again. A first
 	// run that fails counts: nobody has seen this job work yet.
 	if run.OK != (wasOK || !ran) {
-		r.alert(ctx, notify.Alert{Job: true, URL: job.URL, Up: run.OK, Error: run.Error, At: run.At})
+		what := job.URL
+		if job.Token != "" {
+			what = job.Name
+		}
+		r.alert(ctx, notify.Alert{Job: true, URL: what, Up: run.OK, Error: run.Error, At: run.At})
 	}
+}
+
+// Ping is where heartbeats check in, at /ping/{token}. An unknown token gets a
+// 404, so curl -f in a crontab fails loudly on a typo.
+func (r *Runner) Ping(w http.ResponseWriter, req *http.Request) {
+	ctx := context.WithoutCancel(req.Context())
+	job, err := r.store.HeartbeatByToken(ctx, req.PathValue("token"))
+	if errors.Is(err, store.ErrNotFound) {
+		http.Error(w, "no heartbeat with this URL, check it in PingBuddy", http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		log.Printf("jobs: ping: %v", err)
+		http.Error(w, "something went wrong, see PingBuddy's log", http.StatusInternalServerError)
+		return
+	}
+	if job.Enabled {
+		now := time.Now()
+		// A minute ahead, so a ping that lands just before its scheduled time,
+		// from a clock running a bit fast, still counts for that run.
+		if err := r.store.SetNextRun(ctx, job.ID, deadline(job, now.Add(time.Minute))); err != nil {
+			log.Printf("jobs: ping: %v", err)
+		}
+		r.record(ctx, job, store.JobRun{JobID: job.ID, At: now, OK: true})
+	}
+	w.Write([]byte("ok\n"))
 }
 
 func (r *Runner) run(ctx context.Context, job store.Job) store.JobRun {
 	run := store.JobRun{JobID: job.ID, At: time.Now()}
+	if job.Token != "" {
+		// A heartbeat is only due when its ping didn't come.
+		run.Error = "no ping in time"
+		return run
+	}
 
 	method := job.Method
 	if method == "" {

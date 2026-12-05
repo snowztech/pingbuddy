@@ -1,6 +1,7 @@
 package api
 
 import (
+	"crypto/rand"
 	"net/http"
 	"strings"
 	"time"
@@ -15,23 +16,40 @@ const (
 )
 
 type jobInput struct {
+	Kind     string `json:"kind"` // "call" when left out, or "heartbeat"
 	URL      string `json:"url"`
 	Method   string `json:"method"` // GET when left out
 	Body     string `json:"body"`
 	Headers  string `json:"headers"`
 	Schedule string `json:"schedule"`
 	Enabled  *bool  `json:"enabled"` // true when left out
+
+	// For a heartbeat.
+	Name         string `json:"name"`
+	GraceMinutes int    `json:"grace_minutes"`
 }
 
-func (in jobInput) toJob(now time.Time) (store.Job, error) {
-	u, err := checkURL(in.URL)
-	if err != nil {
-		return store.Job{}, err
-	}
+func (in jobInput) toJob(now time.Time, heartbeat bool) (store.Job, error) {
 	schedule := strings.TrimSpace(in.Schedule)
 	next, err := jobs.Next(schedule, now)
 	if err != nil {
 		return store.Job{}, errBadInput(`schedule needs five cron fields, like "*/5 * * * *"`)
+	}
+	enabled := in.Enabled == nil || *in.Enabled
+	if heartbeat {
+		name := strings.TrimSpace(in.Name)
+		if name == "" || len(name) > 60 {
+			return store.Job{}, errBadInput("give it a name of up to 60 characters")
+		}
+		if in.GraceMinutes < 1 || in.GraceMinutes > 7*24*60 {
+			return store.Job{}, errBadInput("grace time is between 1 minute and 7 days")
+		}
+		next = next.Add(time.Duration(in.GraceMinutes) * time.Minute)
+		return store.Job{Name: name, Schedule: schedule, GraceMinutes: in.GraceMinutes, Enabled: enabled, NextRun: next}, nil
+	}
+	u, err := checkURL(in.URL)
+	if err != nil {
+		return store.Job{}, err
 	}
 	method := strings.ToUpper(strings.TrimSpace(in.Method))
 	switch method {
@@ -50,7 +68,7 @@ func (in jobInput) toJob(now time.Time) (store.Job, error) {
 	if _, err := jobs.Headers(in.Headers); err != nil {
 		return store.Job{}, errBadInput("write each header on its own line, like Authorization: Bearer …")
 	}
-	return store.Job{URL: u, Method: method, Body: in.Body, Headers: strings.TrimSpace(in.Headers), Schedule: schedule, Enabled: in.Enabled == nil || *in.Enabled, NextRun: next}, nil
+	return store.Job{URL: u, Method: method, Body: in.Body, Headers: strings.TrimSpace(in.Headers), Schedule: schedule, Enabled: enabled, NextRun: next}, nil
 }
 
 func (s *Server) listJobs(w http.ResponseWriter, r *http.Request) {
@@ -68,10 +86,17 @@ func (s *Server) createJob(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	j, err := in.toJob(time.Now())
+	if in.Kind != "" && in.Kind != "call" && in.Kind != "heartbeat" {
+		writeError(w, errBadInput(`kind is "call" or "heartbeat"`))
+		return
+	}
+	j, err := in.toJob(time.Now(), in.Kind == "heartbeat")
 	if err != nil {
 		writeError(w, err)
 		return
+	}
+	if in.Kind == "heartbeat" {
+		j.Token = strings.ToLower(rand.Text())
 	}
 	id, err := s.store.AddJob(r.Context(), j)
 	if err != nil {
@@ -101,7 +126,13 @@ func (s *Server) updateJob(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	j, err := in.toJob(time.Now())
+	// A job stays what it was made as, so a heartbeat keeps its ping URL.
+	old, err := s.store.GetJob(r.Context(), id)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	j, err := in.toJob(time.Now(), old.Token != "")
 	if err != nil {
 		writeError(w, err)
 		return

@@ -52,8 +52,11 @@ export interface Job {
   headers: string;
   schedule: string;
   enabled: boolean;
-  next_run: string;
+  next_run: string; // for a heartbeat, when a missing ping counts as missed
   last_run: JobRun | null;
+  name: string; // a heartbeat's name. A heartbeat has a token instead of a URL
+  token: string;
+  grace_minutes: number;
 }
 
 export type ChannelKind = "email" | "discord" | "slack" | "webhook";

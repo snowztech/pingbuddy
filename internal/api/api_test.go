@@ -543,3 +543,25 @@ func TestCheckURL(t *testing.T) {
 		}
 	}
 }
+
+func TestHeartbeatKeepsItsToken(t *testing.T) {
+	c, _ := startServer(t)
+	c.do("POST", "/api/setup", setupBody(c.setupCode, "me@example.com", "correct horse"), nil)
+
+	var j store.Job
+	in := map[string]any{"kind": "heartbeat", "name": "Backups", "schedule": "0 3 * * *", "grace_minutes": 60}
+	if code := c.do("POST", "/api/jobs", in, &j); code != 201 || len(j.Token) < 20 || j.URL != "" {
+		t.Fatalf("create: got %d %+v, want a heartbeat with a token", code, j)
+	}
+	token := j.Token
+	in["name"], in["enabled"] = "DB backups", false
+	if code := c.do("PUT", fmt.Sprintf("/api/jobs/%d", j.ID), in, &j); code != 200 || j.Token != token || j.Name != "DB backups" || j.Enabled {
+		t.Fatalf("update: got %d %+v, want the same token and the new name", code, j)
+	}
+	if code := c.do("POST", "/api/jobs", map[string]any{"kind": "heartbeat", "schedule": "0 3 * * *", "grace_minutes": 60}, nil); code != 400 {
+		t.Fatalf("no name: got %d, want 400", code)
+	}
+	if code := c.do("POST", "/api/jobs", map[string]any{"kind": "push", "url": "example.com", "schedule": "0 3 * * *"}, nil); code != 400 {
+		t.Fatalf("bad kind: got %d, want 400", code)
+	}
+}

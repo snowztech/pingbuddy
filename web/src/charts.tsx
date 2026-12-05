@@ -250,7 +250,7 @@ export function MiniBars({ days, count = 30 }: { days: Day[]; count?: number }) 
 }
 
 /** The last runs of a job, oldest to newest, one pill each. */
-export function RunBars({ runs }: { runs: { at: string; ok: boolean; status_code: number; response_ms: number; error: string }[] }) {
+export function RunBars({ runs, pings }: { runs: { at: string; ok: boolean; status_code: number; response_ms: number; error: string }[]; pings?: boolean }) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number>();
   const slots = [...runs].reverse();
@@ -260,8 +260,8 @@ export function RunBars({ runs }: { runs: { at: string; ok: boolean; status_code
   return (
     <div>
       <div className="pb-panel-title">
-        <h2>Last {runs.length} runs</h2>
-        <div className="pb-panel-metric"><span><b>{failed ? `${failed} failed` : "All passed"}</b></span></div>
+        <h2>Last {runs.length} {pings ? "check-ins" : "runs"}</h2>
+        <div className="pb-panel-metric"><span><b>{pings ? (failed ? `${failed} missed` : "None missed") : failed ? `${failed} failed` : "All passed"}</b></span></div>
       </div>
       <div ref={ref} className="pb-chart" onMouseLeave={() => setHover(undefined)} role="img" aria-label={`${failed} of the last ${runs.length} runs failed`}>
         <div className="pb-bars pb-bars--runs">
@@ -272,8 +272,10 @@ export function RunBars({ runs }: { runs: { at: string; ok: boolean; status_code
         {r && width > 0 && (
           <Tip x={((hover! + 0.5) / slots.length) * width} width={width}>
             <div className="pb-tip-head">{dateTime(r.at)}</div>
-            <div><b className={r.ok ? undefined : "pb-danger"}>{r.status_code || "error"}</b> · {ms(r.response_ms)}</div>
-            {r.error && <div className="pb-danger">{r.error}</div>}
+            {pings ? <div><b className={r.ok ? undefined : "pb-danger"}>{r.ok ? "pinged" : "missed"}</b></div> : <>
+              <div><b className={r.ok ? undefined : "pb-danger"}>{r.status_code || "error"}</b> · {ms(r.response_ms)}</div>
+              {r.error && <div className="pb-danger">{r.error}</div>}
+            </>}
           </Tip>
         )}
       </div>
