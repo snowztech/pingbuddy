@@ -15,6 +15,7 @@ export interface Monitor {
   expect_body: string;
   paused: boolean;
   alert_all: boolean;
+  public: boolean;
   channels: number[];
   status: "pending" | "up" | "down";
   next_check: string;
@@ -118,4 +119,9 @@ export interface DataInfo {
   job_runs: number;
   oldest_check: string | null;
   retention_days: number;
+}
+
+export interface StatusPage {
+  title: string;
+  monitors: { name: string; status: "up" | "down" | "pending" | "paused"; days: Day[] }[];
 }

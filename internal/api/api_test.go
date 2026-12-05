@@ -2,6 +2,7 @@ package api
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -302,5 +303,45 @@ func TestData(t *testing.T) {
 	}
 	if code := c.do("DELETE", "/api/data/history", nil, &info); code != 200 {
 		t.Fatalf("clear history: got %d", code)
+	}
+}
+
+func TestStatusPage(t *testing.T) {
+	c, db := startServer(t)
+	c.do("POST", "/api/setup", credentials{"me@example.com", "correct horse"}, nil)
+	ctx := context.Background()
+	shown, _ := db.AddMonitor(ctx, store.Monitor{URL: "https://www.example.com/health?token=secret", IntervalMinutes: 5, AlertAll: true})
+	db.AddMonitor(ctx, store.Monitor{URL: "https://internal.example", IntervalMinutes: 5, AlertAll: true})
+	db.RecordCheck(ctx, store.Check{MonitorID: shown, At: time.Now(), Up: false, Error: "connection refused"})
+
+	anon := newClient(t, c.base)
+	var page store.StatusPage
+	if code := anon.do("GET", "/api/status", nil, &page); code != 200 || page.Title != "Status" || len(page.Monitors) != 0 {
+		t.Fatalf("before picking anything: %d %+v, want the default title and no monitors", code, page)
+	}
+	if code := anon.do("PUT", "/api/status", map[string]any{"title": "Acme"}, nil); code != 401 {
+		t.Fatalf("signed-out update: got %d, want 401", code)
+	}
+	if code := c.do("PUT", "/api/status", map[string]any{"title": strings.Repeat("a", 61)}, nil); code != 400 {
+		t.Fatalf("long title: got %d, want 400", code)
+	}
+	if code := c.do("PUT", "/api/status", map[string]any{"title": " Acme ", "monitors": []int64{shown}}, nil); code != 200 {
+		t.Fatalf("update: got %d", code)
+	}
+
+	resp, err := anon.http.Get(c.base + "/api/status")
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	for _, private := range []string{"secret", "internal", "refused", "https://"} {
+		if strings.Contains(string(raw), private) {
+			t.Errorf("public status page leaks %q: %s", private, raw)
+		}
+	}
+	json.Unmarshal(raw, &page)
+	if page.Title != "Acme" || len(page.Monitors) != 1 || page.Monitors[0].Name != "www.example.com/health" || page.Monitors[0].Status != "down" || len(page.Monitors[0].Days) != 1 {
+		t.Fatalf("status page %+v", page)
 	}
 }

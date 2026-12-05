@@ -1,11 +1,11 @@
 import { useState } from "react";
-import { Button, Field, IconButton, Select } from "@snowztech/ui";
+import { Button, Field, IconButton, Input, Select, Switch } from "@snowztech/ui";
 import { TrashIcon } from "@snowztech/ui";
-import { toast } from "@snowztech/ui/client";
-import { api, useApi, type Channel, type ChannelKind, type DataInfo } from "../api";
-import { bytes, count, dateTime } from "../format";
+import { CopyButton, toast } from "@snowztech/ui/client";
+import { api, useApi, type Channel, type ChannelKind, type DataInfo, type Monitor, type StatusPage } from "../api";
+import { bytes, count, dateTime, siteName } from "../format";
 import { ChannelDialog, ChannelMark, channelNames as names } from "../forms";
-import { Confirm, Loading, LoadError, PageHeader, Stat } from "../ui";
+import { Confirm, Loading, LoadError, PageHeader, SiteIcon, Stat } from "../ui";
 
 const kinds: ChannelKind[] = ["email", "discord", "slack", "webhook"];
 
@@ -84,6 +84,8 @@ export function SettingsPage() {
           </ul>
         )}
       </section>
+
+      <StatusPanel />
 
       <DataPanel />
 
@@ -209,6 +211,78 @@ function DataPanel() {
       >
         Checks and job runs older than that are deleted within the hour. Download a backup first if you might want them.
       </Confirm>
+    </section>
+  );
+}
+
+function StatusPanel() {
+  const { data: monitors, error, reload } = useApi<Monitor[]>("/monitors");
+  const { data: page, reload: reloadPage } = useApi<StatusPage>("/status");
+  const [title, setTitle] = useState<string>();
+  const link = `${location.origin}/status`;
+  const shown = monitors?.filter((m) => m.public).map((m) => m.id) ?? [];
+
+  async function save(next: { title?: string; monitors?: number[] }) {
+    await api("PUT", "/status", { title: next.title ?? page?.title, monitors: next.monitors ?? shown });
+    reload();
+    reloadPage();
+  }
+
+  return (
+    <section className="pb-panel">
+      <div className="pb-panel-head">
+        <div>
+          <h2>Status page</h2>
+          <p className="pb-muted">A public page with the uptime of the sites you pick.</p>
+        </div>
+        {shown.length > 0 && <Button href="/status" target="_blank" rel="noopener">Open page</Button>}
+      </div>
+
+      {error && !monitors && <LoadError error={error} retry={reload} />}
+      {(!monitors || !page) && !error && <Loading rows={1} />}
+      {monitors && page && monitors.length === 0 && <p className="pb-muted">Add a monitor first, then pick it here.</p>}
+      {monitors && page && monitors.length > 0 && (
+        <div className="pb-form">
+          <Field label="Title" htmlFor="s-title">
+            <Input
+              id="s-title"
+              value={title ?? page.title}
+              maxLength={60}
+              onChange={(e) => setTitle(e.target.value)}
+              onBlur={async () => {
+                if (title == null || title.trim() === page.title) return;
+                await save({ title });
+                setTitle(undefined);
+                toast("Title saved", { tone: "success" });
+              }}
+              onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+            />
+          </Field>
+
+          <Field label="Shown on the page">
+            <div className="pb-choices">
+              {monitors.map((m) => (
+                <label key={m.id} className="pb-choice">
+                  <SiteIcon url={m.url} size={16} />
+                  <span>{siteName(m.url)}</span>
+                  <Switch
+                    checked={m.public}
+                    aria-label={siteName(m.url)}
+                    onChange={(e) => save({ monitors: e.target.checked ? [...shown, m.id] : shown.filter((id) => id !== m.id) })}
+                  />
+                </label>
+              ))}
+            </div>
+          </Field>
+
+          <Field label="Link" hint="Anyone with it can see the page. Visitors see names and uptime, never full URLs or errors.">
+            <div className="pb-link">
+              <code className="pb-path">{link}</code>
+              <CopyButton value={link} />
+            </div>
+          </Field>
+        </div>
+      )}
     </section>
   );
 }

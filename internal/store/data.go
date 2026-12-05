@@ -15,11 +15,7 @@ import (
 const DefaultRetentionDays = 90
 
 func (s *Store) RetentionDays(ctx context.Context) (int, error) {
-	var v string
-	err := s.db.QueryRowContext(ctx, `SELECT value FROM settings WHERE key = 'retention_days'`).Scan(&v)
-	if errors.Is(err, sql.ErrNoRows) {
-		return DefaultRetentionDays, nil
-	}
+	v, err := s.setting(ctx, "retention_days", strconv.Itoa(DefaultRetentionDays))
 	if err != nil {
 		return 0, err
 	}
@@ -27,9 +23,23 @@ func (s *Store) RetentionDays(ctx context.Context) (int, error) {
 }
 
 func (s *Store) SetRetentionDays(ctx context.Context, days int) error {
-	_, err := s.db.ExecContext(ctx,
-		`INSERT INTO settings (key, value) VALUES ('retention_days', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
-		strconv.Itoa(days))
+	return setSetting(ctx, s.db, "retention_days", strconv.Itoa(days))
+}
+
+func (s *Store) setting(ctx context.Context, key, fallback string) (string, error) {
+	var v string
+	err := s.db.QueryRowContext(ctx, `SELECT value FROM settings WHERE key = ?`, key).Scan(&v)
+	if errors.Is(err, sql.ErrNoRows) {
+		return fallback, nil
+	}
+	return v, err
+}
+
+func setSetting(ctx context.Context, db interface {
+	ExecContext(context.Context, string, ...any) (sql.Result, error)
+}, key, value string) error {
+	_, err := db.ExecContext(ctx,
+		`INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`, key, value)
 	return err
 }
 

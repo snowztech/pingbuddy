@@ -22,6 +22,7 @@ type Monitor struct {
 	ExpectBody      string    `json:"expect_body"`   // text the page must contain to count as up, like "ok"
 	Paused          bool      `json:"paused"`
 	AlertAll        bool      `json:"alert_all"` // alert every channel, including ones added later
+	Public          bool      `json:"public"`    // shown on the status page, set with SetStatusPage
 	Channels        []int64   `json:"channels"`  // the channels it alerts when AlertAll is off
 	Status          string    `json:"status"`
 	NextCheck       time.Time `json:"next_check"`
@@ -152,7 +153,7 @@ func (s *Store) monitors(ctx context.Context, now time.Time, id int64) ([]Monito
 	day, week, month := now.Add(-24*time.Hour).Unix(), now.Add(-7*24*time.Hour).Unix(), now.Add(-30*24*time.Hour).Unix()
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT m.id, m.url, m.interval_minutes, m.expect_status, m.expect_body, m.paused, m.status, m.next_check,
-		       m.alert_all, (SELECT group_concat(channel_id) FROM monitor_channels WHERE monitor_id = m.id),
+		       m.alert_all, m.public, (SELECT group_concat(channel_id) FROM monitor_channels WHERE monitor_id = m.id),
 		       l.at, l.up, l.response_ms, l.error,
 		       (SELECT avg(up) * 100 FROM checks WHERE monitor_id = m.id AND at >= ?1),
 		       (SELECT avg(up) * 100 FROM checks WHERE monitor_id = m.id AND at >= ?2),
@@ -176,7 +177,7 @@ func (s *Store) monitors(ctx context.Context, now time.Time, id int64) ([]Monito
 		var d, w, mo sql.NullFloat64
 		var channels sql.NullString
 		if err := rows.Scan(&m.ID, &m.URL, &m.IntervalMinutes, &m.ExpectStatus, &m.ExpectBody, &m.Paused, &m.Status, &next,
-			&m.AlertAll, &channels,
+			&m.AlertAll, &m.Public, &channels,
 			&at, &up, &responseMS, &lastErr, &d, &w, &mo); err != nil {
 			return nil, err
 		}

@@ -6,12 +6,17 @@ import { AuthPage } from "./pages/auth";
 import { JobPage, JobsPage } from "./pages/jobs";
 import { MonitorPage, MonitorsPage } from "./pages/monitors";
 import { SettingsPage } from "./pages/settings";
+import { StatusPage } from "./pages/status";
 import { Link, navigate, usePath } from "./router";
 import { LoadError } from "./ui";
 
 type Session = { state: "loading" } | { state: "setup" } | { state: "signed-out" } | { state: "in"; email: string } | { state: "error"; error: ApiError };
 
 export function App() {
+  return usePath() === "/status" ? <StatusPage /> : <Dashboard />;
+}
+
+function Dashboard() {
   const [session, setSession] = useState<Session>({ state: "loading" });
 
   async function check() {
