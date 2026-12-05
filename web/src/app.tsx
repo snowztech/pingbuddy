@@ -6,7 +6,7 @@ import { AuthPage } from "./pages/auth";
 import { JobPage, JobsPage } from "./pages/jobs";
 import { MonitorPage, MonitorsPage } from "./pages/monitors";
 import { SettingsPage } from "./pages/settings";
-import { StatusPagesPage } from "./pages/status-pages";
+import { StatusPageEditor, StatusPagesPage } from "./pages/status-pages";
 import { StatusPage } from "./pages/status";
 import { Link, navigate, usePath } from "./router";
 import { LoadError } from "./ui";
@@ -111,6 +111,7 @@ function Page({ path }: { path: string }) {
   if (path === "/jobs") return <JobsPage />;
   if ((m = path.match(/^\/jobs\/(\d+)$/))) return <JobPage key={m[1]} id={m[1]} />;
   if (path === "/status-pages") return <StatusPagesPage />;
+  if ((m = path.match(/^\/status-pages\/(new|\d+)$/))) return <StatusPageEditor key={m[1]} id={m[1]} />;
   if (path === "/settings") return <SettingsPage />;
   return (
     <div className="pb-empty">
