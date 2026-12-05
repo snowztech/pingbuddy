@@ -1,5 +1,5 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
-import { Button, DiscordLogo, Field, Input, MailIcon, Select, SlackLogo, Switch, WebhookIcon } from "@snowztech/ui";
+import { Button, DiscordLogo, Field, Input, MailIcon, Select, SlackLogo, Switch, Textarea, WebhookIcon } from "@snowztech/ui";
 import { Dialog, Segmented, toast } from "@snowztech/ui/client";
 import { api, useApi, type Channel, type ChannelKind, type Job, type Monitor, type StatusPageConfig } from "./api";
 import { intervals, schedules, withScheme } from "./format";
@@ -178,11 +178,17 @@ export function JobDialog({ open, job, onClose, onSaved }: {
   onSaved: (j: Job) => void;
 }) {
   const [url, setUrl] = useState("");
+  const [method, setMethod] = useState<Job["method"]>("GET");
+  const [body, setBody] = useState("");
   const [preset, setPreset] = useState(schedules[1].value);
   const [cron, setCron] = useState("");
   useEffect(() => {
     if (!open) return;
     setUrl(job?.url ?? "");
+    setMethod(job?.method ?? "GET");
+    setBody(job?.body ?? "");
+    // The dialog focuses its first control, the method. Typing the URL comes first.
+    requestAnimationFrame(() => document.getElementById("j-url")?.focus());
     const known = !job || schedules.some((s) => s.value === job.schedule);
     setPreset(known ? job?.schedule ?? schedules[1].value : "custom");
     setCron(known ? "" : job!.schedule);
@@ -195,13 +201,24 @@ export function JobDialog({ open, job, onClose, onSaved }: {
       title={job ? "Edit job" : "Schedule a job"}
       submit={job ? "Save" : "Schedule"}
       onSubmit={async () => {
-        const input = { url: withScheme(url), schedule: preset === "custom" ? cron.trim() : preset, enabled: job?.enabled ?? true };
+        const input = { url: withScheme(url), method, body: method === "POST" ? body : "", schedule: preset === "custom" ? cron.trim() : preset, enabled: job?.enabled ?? true };
         onSaved(job ? await api<Job>("PUT", `/jobs/${job.id}`, input) : await api<Job>("POST", "/jobs", input));
       }}
     >
-      <Field label="URL to call" htmlFor="j-url" hint="A GET request. Any status below 400 is a success.">
-        <Input id="j-url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="example.com/cron/cleanup" inputMode="url" autoComplete="off" spellCheck={false} required />
+      <Field label="URL to call" htmlFor="j-url" hint="Any status below 400 is a success.">
+        <div className="pb-request">
+          <Select aria-label="Method" value={method} onChange={(e) => setMethod(e.target.value as Job["method"])}>
+            <option>GET</option>
+            <option>POST</option>
+          </Select>
+          <Input id="j-url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="example.com/cron/cleanup" inputMode="url" autoComplete="off" spellCheck={false} required />
+        </div>
       </Field>
+      {method === "POST" && (
+        <Field label="Body" htmlFor="j-body" hint="Optional. Sent as JSON when it's valid JSON, as plain text otherwise.">
+          <Textarea id="j-body" className="pb-mono" value={body} onChange={(e) => setBody(e.target.value)} rows={4} placeholder={'{"task": "cleanup"}'} spellCheck={false} />
+        </Field>
+      )}
       <Field label="Run" htmlFor="j-when">
         <Select id="j-when" value={preset} onChange={(e) => setPreset(e.target.value)}>
           {schedules.map((s) => <option key={s.value} value={s.value}>{s.label.toLowerCase()}</option>)}

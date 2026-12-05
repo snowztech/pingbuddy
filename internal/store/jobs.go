@@ -13,6 +13,8 @@ const keepRuns = 100
 type Job struct {
 	ID       int64     `json:"id"`
 	URL      string    `json:"url"`
+	Method   string    `json:"method"`   // GET or POST
+	Body     string    `json:"body"`     // sent with POST, as JSON when it parses as JSON
 	Schedule string    `json:"schedule"` // a five-field cron expression, like "*/5 * * * *"
 	Enabled  bool      `json:"enabled"`
 	NextRun  time.Time `json:"next_run"`
@@ -30,8 +32,8 @@ type JobRun struct {
 
 func (s *Store) AddJob(ctx context.Context, j Job) (int64, error) {
 	res, err := s.db.ExecContext(ctx,
-		`INSERT INTO jobs (url, schedule, enabled, next_run) VALUES (?, ?, ?, ?)`,
-		j.URL, j.Schedule, j.Enabled, j.NextRun.Unix())
+		`INSERT INTO jobs (url, method, body, schedule, enabled, next_run) VALUES (?, ?, ?, ?, ?, ?)`,
+		j.URL, j.Method, j.Body, j.Schedule, j.Enabled, j.NextRun.Unix())
 	if err != nil {
 		return 0, err
 	}
@@ -40,7 +42,7 @@ func (s *Store) AddJob(ctx context.Context, j Job) (int64, error) {
 
 func (s *Store) DueJobs(ctx context.Context, now time.Time) ([]Job, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT id, url, schedule FROM jobs WHERE enabled = 1 AND next_run <= ?`, now.Unix())
+		`SELECT id, url, method, body, schedule FROM jobs WHERE enabled = 1 AND next_run <= ?`, now.Unix())
 	if err != nil {
 		return nil, err
 	}
@@ -49,7 +51,7 @@ func (s *Store) DueJobs(ctx context.Context, now time.Time) ([]Job, error) {
 	var due []Job
 	for rows.Next() {
 		j := Job{Enabled: true}
-		if err := rows.Scan(&j.ID, &j.URL, &j.Schedule); err != nil {
+		if err := rows.Scan(&j.ID, &j.URL, &j.Method, &j.Body, &j.Schedule); err != nil {
 			return nil, err
 		}
 		due = append(due, j)
@@ -123,7 +125,7 @@ func (s *Store) GetJob(ctx context.Context, id int64) (Job, error) {
 // jobs lists one job when id is set, or all of them when it's 0.
 func (s *Store) jobs(ctx context.Context, id int64) ([]Job, error) {
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT j.id, j.url, j.schedule, j.enabled, j.next_run, r.at, r.ok, r.status_code, r.response_ms, r.error
+		SELECT j.id, j.url, j.method, j.body, j.schedule, j.enabled, j.next_run, r.at, r.ok, r.status_code, r.response_ms, r.error
 		FROM jobs j
 		LEFT JOIN job_runs r ON r.id = (SELECT max(id) FROM job_runs WHERE job_id = j.id)
 		WHERE ?1 = 0 OR j.id = ?1
@@ -140,7 +142,7 @@ func (s *Store) jobs(ctx context.Context, id int64) ([]Job, error) {
 		var at, status, responseMS sql.NullInt64
 		var ok sql.NullBool
 		var runErr sql.NullString
-		if err := rows.Scan(&j.ID, &j.URL, &j.Schedule, &j.Enabled, &next, &at, &ok, &status, &responseMS, &runErr); err != nil {
+		if err := rows.Scan(&j.ID, &j.URL, &j.Method, &j.Body, &j.Schedule, &j.Enabled, &next, &at, &ok, &status, &responseMS, &runErr); err != nil {
 			return nil, err
 		}
 		j.NextRun = time.Unix(next, 0)
@@ -154,8 +156,8 @@ func (s *Store) jobs(ctx context.Context, id int64) ([]Job, error) {
 
 func (s *Store) UpdateJob(ctx context.Context, j Job) error {
 	return oneRow(s.db.ExecContext(ctx,
-		`UPDATE jobs SET url = ?, schedule = ?, enabled = ?, next_run = ? WHERE id = ?`,
-		j.URL, j.Schedule, j.Enabled, j.NextRun.Unix(), j.ID))
+		`UPDATE jobs SET url = ?, method = ?, body = ?, schedule = ?, enabled = ?, next_run = ? WHERE id = ?`,
+		j.URL, j.Method, j.Body, j.Schedule, j.Enabled, j.NextRun.Unix(), j.ID))
 }
 
 func (s *Store) DeleteJob(ctx context.Context, id int64) error {

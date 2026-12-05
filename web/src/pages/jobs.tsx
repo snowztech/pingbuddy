@@ -14,7 +14,7 @@ function jobColor(j: Job) {
 }
 
 async function setEnabled(j: Job, enabled: boolean) {
-  await api("PUT", `/jobs/${j.id}`, { url: j.url, schedule: j.schedule, enabled });
+  await api("PUT", `/jobs/${j.id}`, { url: j.url, method: j.method, body: j.body, schedule: j.schedule, enabled });
   toast(enabled ? "Job on. It runs on its schedule." : "Job off. It won't run until you turn it back on.");
 }
 
@@ -44,7 +44,7 @@ export function JobsPage() {
             <li key={j.id} className="pb-row">
               <Pulse color={jobColor(j)} />
               <span className="pb-row-main">
-                <Link to={`/jobs/${j.id}`} className="pb-row-title pb-stretch">{siteName(j.url)}</Link>
+                <Link to={`/jobs/${j.id}`} className="pb-row-title pb-stretch">{j.method === "POST" && <span className="pb-tag">POST</span>}{siteName(j.url)}</Link>
                 <span className="pb-row-sub">
                   {scheduleLabel(j.schedule)}
                   {j.enabled ? ` · next ${relative(j.next_run)}` : " · off"}
@@ -83,7 +83,7 @@ export function JobPage({ id }: { id: string }) {
     <>
       <Link to="/jobs" className="pb-back">← Jobs</Link>
       <PageHeader
-        title={siteName(j.url)}
+        title={<>{j.method === "POST" && <span className="pb-tag pb-tag-lg">POST</span>}{siteName(j.url)}</>}
         action={
           <>
             <Switch label={j.enabled ? "On" : "Off"} checked={j.enabled} onChange={(e) => setEnabled(j, e.target.checked).then(reload)} />

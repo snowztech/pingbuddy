@@ -482,3 +482,11 @@ a.pb-row:focus-visible, .pb-stretch:focus-visible { outline: none; box-shadow: i
 .pb-inline-name:hover { border-color: var(--sn-border); }
 .pb-inline-name:focus { outline: none; border-color: var(--sn-border-strong, var(--sn-fg-muted)); background: var(--sn-bg); box-shadow: var(--sn-focus-ring); }
 .pb-inline-name:focus::placeholder { color: var(--sn-fg-subtle); }
+
+/* Method and URL read as one request, like an API client. */
+.pb-request { display: flex; }
+.pb-request > .sn-select { flex: none; width: 92px; border-start-end-radius: 0; border-end-end-radius: 0; font-family: var(--sn-font-mono); font-size: var(--sn-text-sm); }
+.pb-request > .sn-input { flex: 1; min-width: 0; margin-left: -1px; border-start-start-radius: 0; border-end-start-radius: 0; }
+.pb-request > :focus { position: relative; z-index: 1; }
+.pb-row-title .pb-tag, .pb-tag-lg { margin-right: var(--sn-s-2); vertical-align: 0.15em; }
+.pb-tag-lg { font-size: var(--sn-text-sm); }

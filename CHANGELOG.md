@@ -12,5 +12,6 @@ Notable changes to PingBuddy. The format follows [Keep a Changelog](https://keep
 - Change your password from Settings → Account. Other devices get signed out.
 - Status pages can show your logo and a link back to your site, follow the visitor's light or dark theme, and list the last 14 days of incidents, built from the checks with nothing to write by hand.
 - Alert channels can have a name, like #ops, so two Discord or Slack channels are easy to tell apart. Click a name in Settings to change it.
+- Jobs can send a POST with a body. A JSON body goes out as JSON, anything else as plain text.
 - `pingbuddy backup <file>` for scheduled backups from cron.
 - Delete all history, or clear one monitor's, while keeping your setup.

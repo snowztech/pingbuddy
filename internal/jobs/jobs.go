@@ -4,16 +4,17 @@ package jobs
 import (
 	"context"
 	"fmt"
-	"github.com/snowztech/pingbuddy/internal/reason"
 	"io"
 	"log"
-	"net/http"
+	"strings"
 	"sync"
 	"time"
 
+	"encoding/json"
 	"github.com/robfig/cron/v3"
-
+	"github.com/snowztech/pingbuddy/internal/reason"
 	"github.com/snowztech/pingbuddy/internal/store"
+	"net/http"
 )
 
 const (
@@ -95,12 +96,23 @@ func (r *Runner) runAndRecord(ctx context.Context, job store.Job) {
 func (r *Runner) run(ctx context.Context, job store.Job) store.JobRun {
 	run := store.JobRun{JobID: job.ID, At: time.Now()}
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, job.URL, nil)
+	method := job.Method
+	if method == "" {
+		method = http.MethodGet
+	}
+	var body io.Reader
+	if method == http.MethodPost {
+		body = strings.NewReader(job.Body)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, job.URL, body)
 	if err != nil {
 		run.Error = err.Error()
 		return run
 	}
 	req.Header.Set("User-Agent", r.userAgent)
+	if method == http.MethodPost {
+		req.Header.Set("Content-Type", contentType(job.Body))
+	}
 
 	resp, err := r.client.Do(req)
 	run.ResponseMS = time.Since(run.At).Milliseconds()
@@ -117,4 +129,13 @@ func (r *Runner) run(ctx context.Context, job store.Job) store.JobRun {
 		run.Error = fmt.Sprintf("status %d", resp.StatusCode)
 	}
 	return run
+}
+
+// contentType picks JSON when the body is JSON, so most endpoints read it
+// without anyone setting a header.
+func contentType(body string) string {
+	if body != "" && json.Valid([]byte(body)) {
+		return "application/json"
+	}
+	return "text/plain; charset=utf-8"
 }
