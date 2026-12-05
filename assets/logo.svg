@@ -1,35 +1,47 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="Buddy, the PingBuddy mascot">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="Buddy, the PingBuddy mascot">
   <title>Buddy, the PingBuddy mascot</title>
-  <rect x="4" y="4" width="120" height="120" rx="30" fill="#18181b" stroke="#3f3f46" stroke-width="2"/>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#173a27"/>
+      <stop offset="1" stop-color="#08140d"/>
+    </linearGradient>
+    <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f6faf7"/>
+      <stop offset="1" stop-color="#cfe3d6"/>
+    </linearGradient>
+  </defs>
+  <!-- macOS-style tile, same inset as the Farol / OneCorp / Holt / Ink icons -->
+  <rect x="24" y="24" width="208" height="208" rx="48" fill="url(#bg)"/>
+  <rect x="24.5" y="24.5" width="207" height="207" rx="47.5" fill="none" stroke="#ffffff" stroke-opacity=".08"/>
 
-  <g transform="translate(0 6)">
-  <!-- pings going out from the antenna -->
-  <g fill="none" stroke="#22c55e" stroke-width="3.5" stroke-linecap="round">
-    <path d="M51 18 A16 16 0 0 1 77 18">
-      <animate attributeName="opacity" values="0;1;0" dur="2s" begin="0.3s" repeatCount="indefinite"/>
+  <!-- pings going out from the antenna, like Farol's beams -->
+  <g fill="none" stroke="#7fe08a" stroke-width="7" stroke-linecap="round">
+    <path d="M144.38 54.53 A20 20 0 0 1 144.38 77.47 M111.62 54.53 A20 20 0 0 0 111.62 77.47">
+      <animate attributeName="opacity" values="1;.35;1" dur="2.4s" repeatCount="indefinite"/>
     </path>
-    <path d="M43 13 A26 26 0 0 1 85 13">
-      <animate attributeName="opacity" values="0;1;0" dur="2s" begin="0.6s" repeatCount="indefinite"/>
+    <path d="M155.85 46.5 A34 34 0 0 1 155.85 85.5 M100.15 46.5 A34 34 0 0 0 100.15 85.5" opacity=".55">
+      <animate attributeName="opacity" values=".55;.15;.55" dur="2.4s" begin=".3s" repeatCount="indefinite"/>
     </path>
   </g>
-  <line x1="64" y1="37" x2="64" y2="27" stroke="#fafafa" stroke-width="5" stroke-linecap="round"/>
-  <circle cx="64" cy="23" r="5" fill="#22c55e"/>
 
-  <!-- the old PingBuddy ring: solid on the way up, dashed on the way down -->
-  <path d="M64 38 A34 34 0 0 1 64 106" fill="none" stroke="#fafafa" stroke-width="7" stroke-linecap="round"/>
-  <path d="M64 106 A34 34 0 0 1 64 38" fill="none" stroke="#fafafa" stroke-width="7" stroke-linecap="round" stroke-dasharray="9 9"/>
+  <!-- antenna -->
+  <path d="M128 96 V74" stroke="url(#body)" stroke-width="7" stroke-linecap="round"/>
+  <circle cx="128" cy="66" r="9" fill="#7fe08a"/>
+  <circle cx="125" cy="63" r="2.6" fill="#ffffff" opacity=".8"/>
+
+  <!-- feet -->
+  <ellipse cx="104" cy="190" rx="15" ry="10" fill="#cfe3d6"/>
+  <ellipse cx="152" cy="190" rx="15" ry="10" fill="#cfe3d6"/>
+
+  <!-- body -->
+  <ellipse cx="128" cy="140" rx="58" ry="52" fill="url(#body)"/>
 
   <!-- face -->
-  <g fill="#fafafa">
-    <ellipse cx="53" cy="66" rx="4.5" ry="6">
-      <animate attributeName="ry" values="6;6;0.8;6;6" keyTimes="0;0.9;0.94;0.98;1" dur="4s" repeatCount="indefinite"/>
-    </ellipse>
-    <ellipse cx="75" cy="66" rx="4.5" ry="6">
-      <animate attributeName="ry" values="6;6;0.8;6;6" keyTimes="0;0.9;0.94;0.98;1" dur="4s" repeatCount="indefinite"/>
-    </ellipse>
-  </g>
-  <circle cx="46" cy="80" r="4" fill="#22c55e" opacity="0.35"/>
-  <circle cx="82" cy="80" r="4" fill="#22c55e" opacity="0.35"/>
-  <path d="M55 82 Q64 90 73 82" fill="none" stroke="#fafafa" stroke-width="4.5" stroke-linecap="round"/>
-  </g>
+  <circle cx="108" cy="136" r="8.5" fill="#08140d"/>
+  <circle cx="148" cy="136" r="8.5" fill="#08140d"/>
+  <circle cx="110.5" cy="133" r="2.8" fill="#ffffff"/>
+  <circle cx="150.5" cy="133" r="2.8" fill="#ffffff"/>
+  <ellipse cx="94" cy="152" rx="6.5" ry="4" fill="#f2a7bb" opacity=".7"/>
+  <ellipse cx="162" cy="152" rx="6.5" ry="4" fill="#f2a7bb" opacity=".7"/>
+  <path d="M119 153 q9 8 18 0" fill="none" stroke="#08140d" stroke-width="4" stroke-linecap="round"/>
 </svg>
