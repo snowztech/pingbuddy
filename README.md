@@ -114,6 +114,13 @@ Everything PingBuddy knows is in one SQLite file, `pingbuddy.db` in `DATA_DIR`. 
 - **Start fresh:** Settings → Delete all history wipes every check and job run but keeps your monitors, jobs and channels. A single monitor has Clear history in its menu.
 - **Move it:** stop PingBuddy, move the folder, point `DATA_DIR` at the new place, start it again.
 
+## Who watches PingBuddy?
+
+If the server running PingBuddy goes down, it can't tell you. Two ways to cover that:
+
+- Make a job that calls a heartbeat service, like [healthchecks.io](https://healthchecks.io), every minute. When the calls stop, it alerts you.
+- Point another uptime service at `https://your-pingbuddy/healthz`. It answers `ok`, or `503` when PingBuddy can't read its database.
+
 ## Build from source
 
 You need Go 1.26 or later and Node 24 for the dashboard.

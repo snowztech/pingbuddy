@@ -28,7 +28,7 @@ func New(s *store.Store, smtp notify.SMTP, version string) *Server {
 
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("ok")) })
+	mux.HandleFunc("GET /healthz", s.healthz)
 
 	mux.HandleFunc("GET /api/setup", s.setupNeeded)
 	mux.HandleFunc("POST /api/setup", s.setup)
@@ -119,4 +119,14 @@ func pathID(r *http.Request) (int64, error) {
 		return 0, store.ErrNotFound
 	}
 	return id, nil
+}
+
+// healthz reads the database, so Docker and outside monitors see a broken
+// disk or a locked file, not just a process that still answers.
+func (s *Server) healthz(w http.ResponseWriter, r *http.Request) {
+	if _, err := s.store.HasUser(r.Context()); err != nil {
+		http.Error(w, "database unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	w.Write([]byte("ok"))
 }
