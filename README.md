@@ -25,9 +25,6 @@ It runs as a single Go binary with the dashboard built in. Data lives in one SQL
   </picture>
 </p>
 
-> [!NOTE]
-> PingBuddy is being rebuilt as a self-hosted tool, and the first release isn't out yet. Until it is, [build it from source](#build-from-source). [ROADMAP.md](ROADMAP.md) shows where it's at.
-
 ## What it does
 
 - **Uptime checks.** Your sites and APIs, over HTTP(S), with an expected status and text if you want them.
@@ -59,7 +56,26 @@ It runs as a single Go binary with the dashboard built in. Data lives in one SQL
 
 ## Install
 
-Pick one.
+### Quick start: a server and a domain
+
+You need a Linux server, like a small VPS, and a domain or subdomain for PingBuddy, like `pingbuddy.example.com`.
+
+1. **Point the domain at the server.** Where you manage the domain, add an `A` record: name `pingbuddy`, value your server's IP address.
+2. **Open ports 80 and 443.** With `ufw`: `sudo ufw allow 80,443/tcp`. Some hosts also have a firewall in their control panel.
+3. **Install it** on the server:
+
+   ```sh
+   curl -fsSL https://raw.githubusercontent.com/snowztech/pingbuddy/main/install.sh | DOMAIN=pingbuddy.example.com sh
+   ```
+
+   It runs PingBuddy as a service that starts on boot, and prints a **setup code**.
+4. **Create your account.** Open `https://pingbuddy.example.com` and enter the setup code. The very first visit takes a few seconds while PingBuddy gets its HTTPS certificate from Let's Encrypt.
+5. **Add an alert channel** under Settings → Alerts, and press **Test**.
+6. **Watch your sites** on Monitors, and add your cron jobs under Jobs. [Using it](#using-it) has the details.
+
+The setup code is there so nobody who finds your server before you can claim it. It's also in PingBuddy's log: `journalctl -u pingbuddy`.
+
+### Other ways to install
 
 **Docker Compose**, which is also how Coolify and Dokploy run it:
 
@@ -68,37 +84,27 @@ curl -O https://raw.githubusercontent.com/snowztech/pingbuddy/main/compose.yaml
 docker compose up -d
 ```
 
+Open `http://your-server:8080`. The setup code is in `docker compose logs pingbuddy`. For HTTPS on your own domain, put `DOMAIN=pingbuddy.example.com` in an `.env` file next to `compose.yaml` and switch its ports to `80:80` and `443:443`. In Coolify or Dokploy, set the domain in their dashboard instead and leave `DOMAIN` out: they handle HTTPS and send traffic to port 8080.
+
 **Docker:**
 
 ```sh
 docker run -d --name pingbuddy -p 8080:8080 -v pingbuddy:/data ghcr.io/snowztech/pingbuddy
 ```
 
-**A Linux server without Docker:**
+With your own domain and HTTPS:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/snowztech/pingbuddy/main/install.sh | sh
+docker run -d --name pingbuddy -p 80:80 -p 443:443 -e DOMAIN=pingbuddy.example.com -v pingbuddy:/data ghcr.io/snowztech/pingbuddy
 ```
 
-It checks the download, installs the binary, and runs PingBuddy as a systemd service that starts on boot. Run it again to upgrade. On macOS it installs the binary only.
+The setup code is in `docker logs pingbuddy`.
 
-### First login
+**Install script without a domain:** leave `DOMAIN=` out, then open `http://your-server:8080`. To add a domain later, run it again with `DOMAIN=`. On macOS it installs the binary only.
 
-Open `http://your-server:8080` and create your account. It asks for a **setup code**, so nobody who finds your server before you can claim it. The install script prints the code. With Docker, run `docker logs pingbuddy`.
+### Behind a proxy you already run
 
-### Your own domain
-
-Point a domain like `pingbuddy.example.com` at your server with a DNS record. Then pick one:
-
-**PingBuddy does HTTPS.** For a server with nothing else on ports 80 and 443. Set `DOMAIN` and PingBuddy gets a free certificate from Let's Encrypt and renews it on its own. With the install script, run it again with your domain:
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/snowztech/pingbuddy/main/install.sh | DOMAIN=pingbuddy.example.com sh
-```
-
-With Docker Compose, put `DOMAIN=pingbuddy.example.com` in `.env` and switch the ports in `compose.yaml` to `80:80` and `443:443`.
-
-**Your proxy does HTTPS.** If Caddy, Traefik, Coolify or Dokploy already runs on the server, leave `DOMAIN` out and point the proxy at port 8080. With [Caddy](https://caddyserver.com), this is the whole `Caddyfile`:
+If Caddy, Traefik or nginx already uses ports 80 and 443, leave `DOMAIN` out and point the proxy at port 8080. With [Caddy](https://caddyserver.com), this is the whole `Caddyfile`:
 
 ```
 pingbuddy.example.com {
@@ -108,9 +114,13 @@ pingbuddy.example.com {
 
 ## Using it
 
+### Alerts
+
+Set this up first, or nobody hears about an outage. Under Settings → Alerts, add Discord, Slack, email or any webhook, and press **Test** to see it arrive. Every monitor alerts all channels unless you pick some in its settings. Email needs `RESEND_API_KEY` or SMTP, see [Configuration](#configuration).
+
 ### Monitors
 
-Paste a URL and press **Watch**. Paste several at once to add them all. PingBuddy checks each one every 5 minutes and alerts you when it stops answering. Add an alert channel under Settings, or nobody hears about an outage.
+Paste a URL and press **Watch**. Paste several at once to add them all. PingBuddy checks each one every 5 minutes. It says a site is down only after a few failed tries in a row, sends one alert per outage, and another when it's back.
 
 ### Status pages
 
@@ -181,6 +191,16 @@ Everything PingBuddy knows is in one SQLite file, `pingbuddy.db` in `DATA_DIR`. 
 - **Restore:** stop PingBuddy, put the backup in `DATA_DIR` as `pingbuddy.db`, and start it again.
 - **Start fresh:** Settings → Delete all history wipes every check and job run but keeps your monitors, jobs and channels. A single monitor has Clear history in its menu.
 - **Move it:** stop PingBuddy, move the folder, point `DATA_DIR` at the new place, start it again.
+
+## If something's off
+
+- **The page doesn't open.** Check the DNS record shows your server's IP (`dig +short pingbuddy.example.com`) and that the firewall lets ports 80 and 443 in, or 8080 without a domain.
+- **The browser says the connection isn't secure.** PingBuddy gets its certificate on the first visit, which needs the DNS record in place and port 80 open. Its log says what went wrong. Let's Encrypt allows 5 failed tries per hour, so fix the cause before trying again.
+- **"port 80 is already in use".** Another proxy runs on the server. Leave `DOMAIN` out and put PingBuddy [behind that proxy](#behind-a-proxy-you-already-run).
+- **No alerts arrive.** Press **Test** on the channel in Settings. A failed send also shows in the log.
+- **Lost the setup code.** It's in the log. Restarting PingBuddy prints a new one.
+
+The log: `journalctl -u pingbuddy` with the install script, `docker logs pingbuddy` with Docker, or the logs tab in Coolify and Dokploy. Still stuck? [Open an issue](https://github.com/snowztech/pingbuddy/issues/new) with the last lines of the log.
 
 ## Who watches PingBuddy?
 
