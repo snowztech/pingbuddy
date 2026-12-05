@@ -51,6 +51,7 @@ export function StatusPage({ slug }: { slug: string }) {
   useEffect(() => {
     if (!data) return;
     document.title = data.title;
+    if (data.logo_url) document.querySelectorAll<HTMLLinkElement>('link[rel="icon"]').forEach((l) => (l.href = data.logo_url));
     setUpdated(new Date());
   }, [data]);
 

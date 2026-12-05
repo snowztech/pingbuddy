@@ -17,6 +17,7 @@ func (w Webhook) Send(ctx context.Context, a Alert) error {
 	return postJSON(ctx, w.URL, map[string]any{
 		"kind":    kind,
 		"url":     a.URL,
+		"name":    a.Name,
 		"status":  status,
 		"error":   a.Error,
 		"at":      a.At.UTC().Format("2006-01-02T15:04:05Z"),

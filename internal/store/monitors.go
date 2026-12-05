@@ -17,6 +17,7 @@ const (
 type Monitor struct {
 	ID              int64     `json:"id"`
 	URL             string    `json:"url"`
+	Name            string    `json:"name"` // what people call it, empty to show the URL
 	IntervalMinutes int       `json:"interval_minutes"`
 	ExpectStatus    int       `json:"expect_status"` // the only status that counts as up, like 200. Zero keeps the default set
 	ExpectBody      string    `json:"expect_body"`   // text the page must contain to count as up, like "ok"
@@ -53,8 +54,8 @@ func (s *Store) AddMonitor(ctx context.Context, m Monitor) (int64, error) {
 	}
 	defer tx.Rollback()
 	res, err := tx.ExecContext(ctx,
-		`INSERT INTO monitors (url, interval_minutes, expect_status, expect_body, paused, alert_all, next_check) VALUES (?, ?, ?, ?, ?, ?, unixepoch())`,
-		m.URL, m.IntervalMinutes, m.ExpectStatus, m.ExpectBody, m.Paused, m.AlertAll)
+		`INSERT INTO monitors (url, name, interval_minutes, expect_status, expect_body, paused, alert_all, next_check) VALUES (?, ?, ?, ?, ?, ?, ?, unixepoch())`,
+		m.URL, m.Name, m.IntervalMinutes, m.ExpectStatus, m.ExpectBody, m.Paused, m.AlertAll)
 	if err != nil {
 		return 0, err
 	}
@@ -90,7 +91,7 @@ func (s *Store) ClaimDueMonitors(ctx context.Context, now time.Time) ([]Monitor,
 	rows, err := s.db.QueryContext(ctx,
 		`UPDATE monitors SET next_check = ? + interval_minutes * 60
 		 WHERE paused = 0 AND next_check <= ?
-		 RETURNING id, url, interval_minutes, expect_status, expect_body, status`,
+		 RETURNING id, url, name, interval_minutes, expect_status, expect_body, status`,
 		now.Unix(), now.Unix())
 	if err != nil {
 		return nil, err
@@ -100,7 +101,7 @@ func (s *Store) ClaimDueMonitors(ctx context.Context, now time.Time) ([]Monitor,
 	var due []Monitor
 	for rows.Next() {
 		var m Monitor
-		if err := rows.Scan(&m.ID, &m.URL, &m.IntervalMinutes, &m.ExpectStatus, &m.ExpectBody, &m.Status); err != nil {
+		if err := rows.Scan(&m.ID, &m.URL, &m.Name, &m.IntervalMinutes, &m.ExpectStatus, &m.ExpectBody, &m.Status); err != nil {
 			return nil, err
 		}
 		due = append(due, m)
@@ -151,7 +152,7 @@ func (s *Store) GetMonitor(ctx context.Context, id int64, now time.Time) (Monito
 func (s *Store) monitors(ctx context.Context, now time.Time, id int64) ([]Monitor, error) {
 	day, week, month := now.Add(-24*time.Hour).Unix(), now.Add(-7*24*time.Hour).Unix(), now.Add(-30*24*time.Hour).Unix()
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT m.id, m.url, m.interval_minutes, m.expect_status, m.expect_body, m.paused, m.status, m.next_check,
+		SELECT m.id, m.url, m.name, m.interval_minutes, m.expect_status, m.expect_body, m.paused, m.status, m.next_check,
 		       m.alert_all, (SELECT group_concat(channel_id) FROM monitor_channels WHERE monitor_id = m.id),
 		       l.at, l.up, l.response_ms, l.error,
 		       (SELECT avg(up) * 100 FROM checks WHERE monitor_id = m.id AND at >= ?1),
@@ -175,7 +176,7 @@ func (s *Store) monitors(ctx context.Context, now time.Time, id int64) ([]Monito
 		var lastErr sql.NullString
 		var d, w, mo sql.NullFloat64
 		var channels sql.NullString
-		if err := rows.Scan(&m.ID, &m.URL, &m.IntervalMinutes, &m.ExpectStatus, &m.ExpectBody, &m.Paused, &m.Status, &next,
+		if err := rows.Scan(&m.ID, &m.URL, &m.Name, &m.IntervalMinutes, &m.ExpectStatus, &m.ExpectBody, &m.Paused, &m.Status, &next,
 			&m.AlertAll, &channels,
 			&at, &up, &responseMS, &lastErr, &d, &w, &mo); err != nil {
 			return nil, err
@@ -207,9 +208,9 @@ func (s *Store) UpdateMonitor(ctx context.Context, m Monitor) error {
 	res, err := tx.ExecContext(ctx, `
 		UPDATE monitors SET
 			status = CASE WHEN url = ?1 THEN status ELSE 'pending' END,
-			url = ?1, interval_minutes = ?2, expect_status = ?3, expect_body = ?4, paused = ?5, alert_all = ?6, next_check = unixepoch()
+			url = ?1, interval_minutes = ?2, expect_status = ?3, expect_body = ?4, paused = ?5, alert_all = ?6, next_check = unixepoch(), name = ?8
 		WHERE id = ?7`,
-		m.URL, m.IntervalMinutes, m.ExpectStatus, m.ExpectBody, m.Paused, m.AlertAll, m.ID)
+		m.URL, m.IntervalMinutes, m.ExpectStatus, m.ExpectBody, m.Paused, m.AlertAll, m.ID, m.Name)
 	if err := oneRow(res, err); err != nil {
 		return err
 	}

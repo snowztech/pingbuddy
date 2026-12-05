@@ -102,6 +102,9 @@ export const graces = [
   { value: 1440, label: "1 day" },
 ];
 
+/** The name people gave a monitor, or its address. */
+export const monitorName = (m: { name: string; url: string }) => m.name || siteName(m.url);
+
 export const jobName = (j: { token: string; name: string; url: string }) => (j.token ? j.name : siteName(j.url));
 
 /** When a heartbeat's next ping should come, before its grace time. */

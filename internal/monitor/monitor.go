@@ -93,7 +93,7 @@ func (m *Monitor) checkAndRecord(ctx context.Context, mon store.Monitor) {
 	if mon.Status == store.StatusPending || mon.Status == statusOf(up) {
 		return
 	}
-	m.alert(ctx, notify.Alert{MonitorID: mon.ID, URL: mon.URL, Up: up, Error: c.Error, At: c.At})
+	m.alert(ctx, notify.Alert{MonitorID: mon.ID, URL: mon.URL, Name: mon.Name, Up: up, Error: c.Error, At: c.At})
 }
 
 // check tries a monitor a few times before calling it down, so one dropped

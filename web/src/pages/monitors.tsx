@@ -4,7 +4,7 @@ import { Menu, toast } from "@snowztech/ui/client";
 import { api, monitorInput, useApi, type Channel, type Check, type Day, type Monitor } from "../api";
 import { DayBars, MiniBars, ResponseChart } from "../charts";
 import { MonitorDialog, MonitorPagesDialog } from "../forms";
-import { every, monitorState, ms, percent, slow, withScheme, relative, siteName, stateColor, stateLabel, time } from "../format";
+import { every, monitorState, ms, percent, slow, withScheme, relative, monitorName, siteName, stateColor, stateLabel, time } from "../format";
 import { Link, navigate } from "../router";
 import { Confirm, Dots, Loading, LoadError, PageHeader, SiteIcon, Stat } from "../ui";
 
@@ -150,7 +150,7 @@ function MonitorRow({ m }: { m: Monitor }) {
         <Pulse color={stateColor[state]} />
         <SiteIcon url={m.url} />
         <span className="pb-row-main">
-          <span className="pb-row-title">{siteName(m.url)}</span>
+          <span className="pb-row-title">{monitorName(m)}{m.name && <span className="pb-row-url">{siteName(m.url)}</span>}</span>
           <span className="pb-row-sub" data-tone={state === "down" ? "danger" : undefined}>
             {state === "down" && last?.error ? last.error : stateLabel[state]}
             {last && state !== "paused" ? ` · ${relative(last.at)}` : ""}
@@ -197,7 +197,7 @@ export function MonitorPage({ id }: { id: string }) {
     <>
       <Link to="/" className="pb-back">← Monitors</Link>
       <PageHeader
-        title={<span className="pb-title-with-icon"><SiteIcon url={m.url} size={28} />{siteName(m.url)}</span>}
+        title={<span className="pb-title-with-icon"><SiteIcon url={m.url} size={28} />{monitorName(m)}</span>}
         action={
           <>
             <Button onClick={() => setPaused(!m.paused)}>{m.paused ? "Resume" : "Pause"}</Button>
@@ -215,6 +215,7 @@ export function MonitorPage({ id }: { id: string }) {
           </>
         }
       >
+        {m.name && <span className="pb-page-url">{siteName(m.url)}</span>}
         <Pulse color={stateColor[state]} label={stateLabel[state]} />
         <span className="pb-muted">
           {state === "paused" ? " · not checking" : ` · ${every(m.interval_minutes)}`}
@@ -267,12 +268,12 @@ export function MonitorPage({ id }: { id: string }) {
       />
       <Confirm
         open={deleting}
-        title={`Delete ${siteName(m.url)}?`}
+        title={`Delete ${monitorName(m)}?`}
         action="Delete monitor"
         onClose={() => setDeleting(false)}
         onConfirm={async () => {
           await api("DELETE", `/monitors/${id}`);
-          toast(`Deleted ${siteName(m.url)}`);
+          toast(`Deleted ${monitorName(m)}`);
           navigate("/");
         }}
       >
@@ -281,7 +282,7 @@ export function MonitorPage({ id }: { id: string }) {
       <MonitorPagesDialog open={paging} monitor={m} onClose={() => setPaging(false)} />
       <Confirm
         open={clearing}
-        title={`Clear the history of ${siteName(m.url)}?`}
+        title={`Clear the history of ${monitorName(m)}?`}
         action="Clear history"
         onClose={() => setClearing(false)}
         onConfirm={async () => {

@@ -7,6 +7,7 @@ package notify
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -21,6 +22,7 @@ type Alert struct {
 	MonitorID int64  // which monitor, to pick its channels
 	Job       bool   // a scheduled job, which alerts every channel
 	URL       string // what went down or came back
+	Name      string // what people call it, used instead of the URL when set
 	Up        bool
 	Error     string // why the check failed, empty when it's back up
 	At        time.Time
@@ -28,19 +30,20 @@ type Alert struct {
 }
 
 func (a Alert) Title() string {
+	what := cmp.Or(a.Name, a.URL)
 	if a.Test {
 		return "Test alert from PingBuddy, this channel works"
 	}
 	if a.Job && a.Up {
-		return "Job " + a.URL + " works again"
+		return "Job " + what + " works again"
 	}
 	if a.Job {
-		return "Job " + a.URL + " failed"
+		return "Job " + what + " failed"
 	}
 	if a.Up {
-		return a.URL + " is back up"
+		return what + " is back up"
 	}
-	return a.URL + " is down"
+	return what + " is down"
 }
 
 type Notifier interface {

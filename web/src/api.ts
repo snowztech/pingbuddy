@@ -10,6 +10,7 @@ export interface Check {
 export interface Monitor {
   id: number;
   url: string;
+  name: string;
   interval_minutes: number;
   expect_status: number;
   expect_body: string;
@@ -24,8 +25,8 @@ export interface Monitor {
 
 /** The fields PUT /monitors/{id} takes, from a monitor. */
 export function monitorInput(m: Monitor) {
-  const { url, interval_minutes, expect_status, expect_body, paused, alert_all, channels } = m;
-  return { url, interval_minutes, expect_status, expect_body, paused, alert_all, channels };
+  const { url, name, interval_minutes, expect_status, expect_body, paused, alert_all, channels } = m;
+  return { url, name, interval_minutes, expect_status, expect_body, paused, alert_all, channels };
 }
 
 export interface Day {

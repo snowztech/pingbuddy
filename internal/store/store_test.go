@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 )
@@ -169,5 +170,51 @@ func TestRetentionPruneAndBackup(t *testing.T) {
 	}
 	if list, _ := db.Monitors(ctx, now); len(list) != 2 {
 		t.Fatalf("%d monitors after clearing history, want both kept", len(list))
+	}
+}
+
+func TestMonitorNameShowsOnStatusPages(t *testing.T) {
+	db, err := Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	ctx, now := t.Context(), time.Now()
+	named, err := db.AddMonitor(ctx, Monitor{URL: "https://relay.farol.sh/healthz", Name: "Farol relay", IntervalMinutes: 5, AlertAll: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	plain, err := db.AddMonitor(ctx, Monitor{URL: "https://example.com", IntervalMinutes: 5, AlertAll: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m, _ := db.GetMonitor(ctx, named, now); m.Name != "Farol relay" {
+		t.Fatalf("name = %q", m.Name)
+	}
+	if _, err := db.AddStatusPage(ctx, StatusPageConfig{Slug: "s", Title: "S", Monitors: []PageMonitor{
+		{MonitorID: named}, {MonitorID: plain},
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.AddStatusPage(ctx, StatusPageConfig{Slug: "own", Title: "Own", Monitors: []PageMonitor{{MonitorID: named, Name: "Relay"}}}); err != nil {
+		t.Fatal(err)
+	}
+	page, err := db.PublicStatusPage(ctx, "s", "", now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, m := range page.Monitors {
+		got = append(got, m.Name)
+	}
+	if want := []string{"Farol relay", "example.com"}; !slices.Equal(got, want) {
+		t.Fatalf("names = %v, want the monitor's name, then the address", got)
+	}
+	own, err := db.PublicStatusPage(ctx, "own", "", now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if own.Monitors[0].Name != "Relay" {
+		t.Fatalf("a name set on the page should win, got %q", own.Monitors[0].Name)
 	}
 }
