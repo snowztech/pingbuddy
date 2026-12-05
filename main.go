@@ -110,7 +110,7 @@ func run() error {
 	wg.Go(func() { jobs.New(db, userAgent).Run(ctx) })
 	wg.Go(func() { prune(ctx, db) })
 
-	srv := &http.Server{Addr: ":" + envOr("PORT", "8080"), Handler: routes(api.New(db, smtp).Handler())}
+	srv := &http.Server{Addr: ":" + envOr("PORT", "8080"), Handler: routes(api.New(db, smtp, version).Handler())}
 	go func() {
 		<-ctx.Done()
 		shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)

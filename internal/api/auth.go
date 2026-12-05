@@ -111,7 +111,44 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) me(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]string{"email": userFrom(r.Context()).Email})
+	writeJSON(w, http.StatusOK, map[string]string{"email": userFrom(r.Context()).Email, "version": s.version})
+}
+
+// changePassword asks for the current password, so a session left open on
+// someone else's laptop can't lock you out. Other sessions are signed out.
+func (s *Server) changePassword(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Current string `json:"current"`
+		New     string `json:"new"`
+	}
+	if err := readJSON(w, r, &in); err != nil {
+		writeError(w, err)
+		return
+	}
+	user, err := s.store.UserByEmail(r.Context(), userFrom(r.Context()).Email)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	if !checkPassword(in.Current, user.PasswordHash) {
+		writeError(w, errBadInput("the current password is wrong"))
+		return
+	}
+	if len(in.New) < 8 {
+		writeError(w, errBadInput("the new password needs at least 8 characters"))
+		return
+	}
+	hash, err := hashPassword(in.New)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	c, _ := r.Cookie(cookieName)
+	if err := s.store.SetPassword(r.Context(), user.ID, hash, hashToken(c.Value)); err != nil {
+		writeError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (s *Server) startSession(w http.ResponseWriter, r *http.Request, user store.User) {

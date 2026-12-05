@@ -58,7 +58,7 @@ func startServer(t *testing.T) (client, *store.Store) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	srv := httptest.NewServer(New(db, notify.SMTP{}).Handler())
+	srv := httptest.NewServer(New(db, notify.SMTP{}, "test").Handler())
 	t.Cleanup(srv.Close)
 	return newClient(t, srv.URL), db
 }
@@ -372,5 +372,35 @@ func TestStatusPages(t *testing.T) {
 	}
 	if code := anon.do("GET", "/api/status/api", nil, nil); code != 404 {
 		t.Fatalf("deleted page: got %d, want 404", code)
+	}
+}
+
+func TestChangePassword(t *testing.T) {
+	c, _ := startServer(t)
+	c.do("POST", "/api/setup", credentials{"me@example.com", "correct horse"}, nil)
+	other := newClient(t, c.base)
+	other.do("POST", "/api/login", credentials{"me@example.com", "correct horse"}, nil)
+
+	var me map[string]string
+	if c.do("GET", "/api/me", nil, &me); me["version"] != "test" {
+		t.Fatalf("me: %v, want the version", me)
+	}
+	if code := c.do("PUT", "/api/me/password", map[string]string{"current": "wrong", "new": "battery staple"}, nil); code != 400 {
+		t.Fatalf("wrong current password: got %d, want 400", code)
+	}
+	if code := c.do("PUT", "/api/me/password", map[string]string{"current": "correct horse", "new": "short"}, nil); code != 400 {
+		t.Fatalf("short new password: got %d, want 400", code)
+	}
+	if code := c.do("PUT", "/api/me/password", map[string]string{"current": "correct horse", "new": "battery staple"}, nil); code != 204 {
+		t.Fatalf("change: got %d, want 204", code)
+	}
+	if code := c.do("GET", "/api/me", nil, nil); code != 200 {
+		t.Fatalf("this session after the change: got %d, want it kept", code)
+	}
+	if code := other.do("GET", "/api/me", nil, nil); code != 401 {
+		t.Fatalf("other session after the change: got %d, want it signed out", code)
+	}
+	if code := newClient(t, c.base).do("POST", "/api/login", credentials{"me@example.com", "battery staple"}, nil); code != 200 {
+		t.Fatalf("login with the new password: got %d", code)
 	}
 }

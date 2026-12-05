@@ -349,3 +349,8 @@ a.pb-row:focus-visible, .pb-stretch:focus-visible { outline: none; box-shadow: i
   .pb-row--wrap { flex-wrap: wrap; }
   .pb-row--wrap > .pb-row-main { flex-basis: 100%; }
 }
+
+.pb-avatar-btn { display: inline-flex; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
+.pb-avatar-btn:focus-visible { outline: 2px solid var(--sn-focus, var(--sn-fg)); outline-offset: 2px; }
+.pb-header-end .sn-icon-btn[aria-current="page"] { background: var(--sn-bg-elev-2); color: var(--sn-fg); }
+.pb-version { padding: var(--sn-s-5) 0 var(--sn-s-6); text-align: center; color: var(--sn-fg-muted); font-size: var(--sn-text-xs, 12px); }

@@ -14,12 +14,13 @@ import (
 )
 
 type Server struct {
-	store *store.Store
-	smtp  notify.SMTP
+	store   *store.Store
+	smtp    notify.SMTP
+	version string
 }
 
-func New(s *store.Store, smtp notify.SMTP) *Server {
-	return &Server{store: s, smtp: smtp}
+func New(s *store.Store, smtp notify.SMTP, version string) *Server {
+	return &Server{store: s, smtp: smtp, version: version}
 }
 
 func (s *Server) Handler() http.Handler {
@@ -35,6 +36,7 @@ func (s *Server) Handler() http.Handler {
 
 	auth := func(pattern string, h http.HandlerFunc) { mux.Handle(pattern, s.requireUser(h)) }
 	auth("GET /api/me", s.me)
+	auth("PUT /api/me/password", s.changePassword)
 
 	auth("GET /api/monitors", s.listMonitors)
 	auth("POST /api/monitors", s.createMonitor)

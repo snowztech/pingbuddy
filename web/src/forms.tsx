@@ -1,6 +1,6 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { Button, ChevronDownIcon, DiscordLogo, Field, IconButton, Input, MailIcon, Select, SlackLogo, Switch, Textarea, WebhookIcon, XIcon } from "@snowztech/ui";
-import { Dialog, Segmented } from "@snowztech/ui/client";
+import { Dialog, Segmented, toast } from "@snowztech/ui/client";
 import { api, useApi, type Channel, type ChannelKind, type Job, type Monitor, type StatusPageConfig } from "./api";
 import { intervals, schedules, siteName, withScheme } from "./format";
 import { SiteIcon } from "./ui";
@@ -255,10 +255,12 @@ export function ChannelDialog({ open, start = "email", onClose, onSaved }: { ope
 type Picked = { monitor_id: number; name: string };
 
 /** Create or edit a status page: what it's called, where it lives, and what it shows. */
-export function StatusPageDialog({ open, page, monitors, onClose, onSaved }: {
+export function StatusPageDialog({ open, page, monitors, start, onClose, onSaved }: {
   open: boolean;
   page?: StatusPageConfig;
   monitors: Monitor[];
+  /** A monitor a new page starts with. */
+  start?: number;
   onClose: () => void;
   onSaved: (p: StatusPageConfig) => void;
 }) {
@@ -272,8 +274,9 @@ export function StatusPageDialog({ open, page, monitors, onClose, onSaved }: {
     setTitle(page?.title ?? "");
     setSlug(page?.slug ?? "");
     setDescription(page?.description ?? "");
-    setPicked(page?.monitors ?? (monitors.length === 1 ? [{ monitor_id: monitors[0].id, name: "" }] : []));
-  }, [open, page, monitors]);
+    const first = start ?? (monitors.length === 1 ? monitors[0].id : undefined);
+    setPicked(page?.monitors ?? (first ? [{ monitor_id: first, name: "" }] : []));
+  }, [open, page, monitors, start]);
 
   const byID = new Map(monitors.map((m) => [m.id, m]));
   const rest = monitors.filter((m) => !picked.some((p) => p.monitor_id === m.id));
@@ -348,5 +351,81 @@ export function StatusPageDialog({ open, page, monitors, onClose, onSaved }: {
         </div>
       </details>
     </FormDialog>
+  );
+}
+
+export function PasswordDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const [current, setCurrent] = useState("");
+  const [next, setNext] = useState("");
+  useEffect(() => { if (open) { setCurrent(""); setNext(""); } }, [open]);
+
+  return (
+    <FormDialog
+      open={open}
+      title="Change password"
+      submit="Change password"
+      onClose={onClose}
+      onSubmit={async () => {
+        await api("PUT", "/me/password", { current, new: next });
+        toast("Password changed. Other devices are signed out.", { tone: "success" });
+      }}
+    >
+      <Field label="Current password" htmlFor="pw-current">
+        <Input id="pw-current" type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} required autoFocus />
+      </Field>
+      <Field label="New password" htmlFor="pw-new" hint="At least 8 characters.">
+        <Input id="pw-new" type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} minLength={8} required />
+      </Field>
+    </FormDialog>
+  );
+}
+
+/** Switch a monitor on and off the status pages, or start a page with it. */
+export function MonitorPagesDialog({ open, monitor, onClose }: { open: boolean; monitor: Monitor; onClose: () => void }) {
+  const { data: pages, reload } = useApi<StatusPageConfig[]>("/status-pages", 0);
+  const [creating, setCreating] = useState(false);
+
+  async function toggle(p: StatusPageConfig, on: boolean) {
+    const monitors = on ? [...p.monitors, { monitor_id: monitor.id, name: "" }] : p.monitors.filter((m) => m.monitor_id !== monitor.id);
+    await api("PUT", `/status-pages/${p.id}`, { ...p, monitors });
+    reload();
+  }
+
+  return (
+    <>
+      <Dialog
+        open={open && !creating}
+        onClose={onClose}
+        title="Status pages"
+        actions={
+          <>
+            <Button variant="ghost" onClick={() => setCreating(true)}>New page</Button>
+            <Button variant="primary" onClick={onClose}>Done</Button>
+          </>
+        }
+      >
+        {pages?.length === 0 && <p className="pb-muted">No status pages yet. Start one with this monitor on it.</p>}
+        {pages && pages.length > 0 && (
+          <div className="pb-choices">
+            {pages.map((p) => (
+              <label key={p.id} className="pb-choice">
+                <span>{p.title}</span>
+                <Switch checked={p.monitors.some((m) => m.monitor_id === monitor.id)} onChange={(e) => toggle(p, e.target.checked)} aria-label={p.title} />
+              </label>
+            ))}
+          </div>
+        )}
+      </Dialog>
+      <StatusPageDialog
+        open={open && creating}
+        monitors={[monitor]}
+        start={monitor.id}
+        onClose={() => setCreating(false)}
+        onSaved={(p) => {
+          reload();
+          toast(`${p.title} is live at /status/${p.slug}`, { tone: "success" });
+        }}
+      />
+    </>
   );
 }
