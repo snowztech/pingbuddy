@@ -1,0 +1,108 @@
+# Roadmap
+
+PingBuddy watches your websites and runs your scheduled jobs, from one binary on your own server. It tells you when something stops working, before your users do.
+
+It started as a hosted SaaS. It is becoming an open source, self-hosted tool under `snowztech/pingbuddy`. The hosted version had one paying user, and the people it is built for (indie hackers, small teams, anyone with a VPS and a few side projects) would rather run it themselves.
+
+## What we are aiming for
+
+The bar is tools like Uptime Kuma, Gatus and PocketBase. What they get right:
+
+- **Running in a minute.** One command, no config file, a first-run screen that asks for an admin account and nothing else.
+- **The UI is the product.** Fast, clean, works on a phone.
+- **Never confusing.** Good defaults, one obvious way to do each thing, no setting you have to understand before it works. When in doubt, leave the option out.
+- **Trust.** No false alerts, one alert per outage, upgrades that never lose data.
+- **Easy to extend.** Adding a notification channel is one file and a doc entry.
+- **Easy to find.** A README with a GIF, a live demo, real docs.
+
+We don't try to beat Uptime Kuma at uptime. PingBuddy's angle is **uptime and scheduled jobs in one place**, managed from the UI, an API or a YAML file. Today people combine Kuma with Healthchecks and a crontab for that.
+
+## How it ships
+
+```
+docker run -d -p 8080:8080 -v pingbuddy:/data ghcr.io/snowztech/pingbuddy
+```
+
+Or download the binary for your platform and run it under systemd. Everything lives in one SQLite file in `/data`, so a backup is a file copy. Your own domain and HTTPS come from whatever proxy you already run (Caddy, Traefik, Coolify).
+
+## Phase 1: one binary
+
+Move from two services (Next.js app + Go monitor) and MongoDB to a single Go binary that serves the UI.
+
+- [x] **New repo** `snowztech/pingbuddy`.
+- [ ] **Archive the old repos.** Archive `pingbuddy-app` and `pingbuddy-monitor` with a pointer to it.
+- [ ] **Monitor first.** Bring the Go monitor over and swap MongoDB for SQLite (`modernc.org/sqlite`, no CGO). Migrations are SQL files embedded in the binary. Keep the one-alert-per-outage fix from pingbuddy-monitor#4.
+- [ ] **API.** The Next.js server actions become JSON endpoints in the Go server. There are about 17 of them.
+- [ ] **Auth.** Password + session cookie in Go. First launch asks you to create the admin account. No next-auth, no OAuth.
+- [ ] **UI.** Move the dashboard from Next.js to Vite + React. The shadcn and Tailwind components carry over. Built into `web/dist` and embedded with `go:embed`.
+- [ ] **Public status page** `/s/:slug` rendered by Go templates. Loads fast, works without JavaScript.
+- [ ] **No billing.** Stripe and the plan limits go. Git history keeps them if a cloud version ever happens.
+- [ ] **Dogfood.** Run it on our own VPS, move our monitors over, shut down Render.
+
+## Phase 2: v1.0, a monitor you can trust
+
+Small scope, done well.
+
+**Checks**
+- [ ] HTTP(S) with an expected status (like 200) and text the page must contain (like `ok`).
+- [ ] TCP port open.
+- [ ] SSL certificate expiry, alert 14 and 3 days before.
+- [ ] Heartbeats: your backup script or external cron calls a PingBuddy URL when it finishes, and you get an alert when the call doesn't come in time.
+
+**Scheduled jobs**
+- [ ] Call a URL on a schedule (presets or a cron expression), keep the run history, alert when a run fails.
+
+**Alerts**
+- [ ] Down only after N failed checks in a row, so one bad request doesn't wake anyone.
+- [ ] One alert per outage, a recovery notice when it's back, a cooldown when a site flaps.
+- [ ] Channels: SMTP email, Discord, Slack, Telegram, ntfy, custom webhook. Each one is a file implementing a small `Notifier` interface.
+
+**Outages as incidents**
+- [ ] One record per outage: when it started, when it ended, the error it saw. Alerts and status pages read from it.
+
+**Status pages**
+- [ ] One page can group several monitors, with current status and 90-day history for each.
+
+**Run it for real**
+- [ ] REST API with personal tokens, so a deploy script can pause checks while it ships.
+- [ ] Optional `pingbuddy.yaml` to declare monitors and jobs in git. The UI shows them as read-only.
+- [ ] History retention, 90 days by default, set by an env var.
+- [ ] Export and import of all settings as JSON.
+- [ ] Watch the watcher: PingBuddy can ping an outside heartbeat URL every minute, so you know if PingBuddy itself goes down.
+
+**Quality**
+- [ ] Tests for what decides whether someone gets woken up: scheduling, the up/down state machine, alert dedupe.
+- [ ] Migrations tested on upgrade from the previous release.
+
+## Phase 3: launch
+
+- [ ] Releases with goreleaser: binaries for Linux, macOS (amd64, arm64) and a Docker image on `ghcr.io`, on every tag.
+- [ ] Semver and a CHANGELOG.
+- [ ] README with a GIF, a 60-second install, screenshots.
+- [ ] A public demo instance, reset every night.
+- [ ] Docs: install, reverse proxy examples, config reference, adding a notifier. A `pingbuddy.dev` site when the README isn't enough anymore.
+- [ ] One-click templates for Coolify and Dokploy.
+- [ ] CONTRIBUTING.md and a few `good first issue` tickets (new notifiers are perfect for this).
+- [ ] Post on r/selfhosted and Show HN.
+
+## After v1
+
+Driven by what users ask for. The likely candidates:
+
+- **MCP server.** Everything you do in the dashboard, from your coding agent: add monitors, pause checks during a deploy, ask "what happened last night?". A thin layer over the API.
+- **A first look at each incident.** On an outage, collect the evidence (status code, start of the error page, DNS, certificate, who served it) and put a one-line summary at the top of the alert. Bring your own API key. AI never decides whether something is up.
+- **Slow is a kind of down.** Alert when response time stays above a threshold for a few checks.
+- **Maintenance windows.** Mute alerts during planned work and show it on the status page.
+- **Status page subscribers.** Email updates for visitors who subscribe, and a short note on each incident.
+- **Uptime badge.** An SVG for a README.
+- **More checks.** DNS records, domain expiry, ping.
+- **Postgres** as an option for people who want it.
+- **Remote probes.** A small agent you run on a second server, so a check is down only when both places agree.
+
+## Not planned
+
+- Logs, traces, APM or Grafana-style metrics dashboards. PingBuddy watches from the outside, like your users do.
+- On-call schedules and escalations.
+- Teams and roles before v1. One admin is enough for a self-hosted tool to start.
+- A chat assistant in the dashboard.
+- A hosted cloud version for now. If the project gets traction, it would be a separate deployment of the same binary.

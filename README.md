@@ -1,0 +1,53 @@
+<h1 align="center">PingBuddy</h1>
+
+<p align="center">Uptime checks and scheduled jobs for your side projects, from one binary on your own server.</p>
+
+<p align="center">
+    <a href="https://github.com/snowztech/pingbuddy/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/snowztech/pingbuddy/ci.yml?branch=main&style=flat&logo=github&label=CI" alt="CI"></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green?style=flat" alt="License"></a>
+</p>
+
+PingBuddy watches your websites and APIs, runs your cron jobs, and tells you on Discord, Slack, Telegram, ntfy or email when something stops working. Before your users do.
+
+It runs as a single Go binary with the dashboard built in. Data lives in one SQLite file. No database to set up, no Node, no config file to start.
+
+> [!NOTE]
+> PingBuddy is being rebuilt. It started as a hosted SaaS (a Next.js app and a Go monitor on MongoDB) and is moving to this repo as a self-hosted tool. It is not ready to install yet. [ROADMAP.md](ROADMAP.md) shows where it's at.
+
+## Install
+
+Once the first release is out:
+
+```sh
+docker run -d --name pingbuddy -p 8080:8080 -v pingbuddy:/data ghcr.io/snowztech/pingbuddy
+```
+
+Open `http://your-server:8080` and create your admin account. For your own domain and HTTPS, put it behind the proxy you already run, like Caddy, Traefik or Coolify.
+
+Prefer no Docker? Download the binary for your platform from [Releases](https://github.com/snowztech/pingbuddy/releases) and run it under systemd.
+
+## What it does
+
+- **Uptime checks.** HTTP(S) with an expected status and text, TCP ports, SSL expiry.
+- **Heartbeats.** Your backup script calls a URL when it finishes. No call in time, you get an alert.
+- **Scheduled jobs.** Call a URL on a schedule and keep the run history.
+- **Alerts you can trust.** Down only after a few failed checks in a row, one alert per outage, a notice when it's back.
+- **Status pages.** A public page for one or several services.
+- **API and config as code.** Manage everything from scripts, or declare it in a `pingbuddy.yaml`.
+
+## Build from source
+
+You need Go 1.24 or later.
+
+```sh
+git clone https://github.com/snowztech/pingbuddy && cd pingbuddy
+make run
+```
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Ideas and bugs go in [issues](https://github.com/snowztech/pingbuddy/issues).
+
+## License
+
+[MIT](LICENSE)
