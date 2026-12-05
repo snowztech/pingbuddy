@@ -23,6 +23,10 @@ type Server struct {
 	resetMu sync.Mutex
 	reset   resetCode
 
+	// Domain is the dashboard's domain when PingBuddy handles HTTPS itself,
+	// set with DOMAIN. Empty when a proxy does it.
+	Domain string
+
 	// instance tells this PingBuddy apart from any other server, so a domain
 	// check knows the domain really reaches it.
 	instance string

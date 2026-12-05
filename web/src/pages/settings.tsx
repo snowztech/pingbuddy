@@ -231,7 +231,7 @@ function DataSection() {
 }
 
 function AccountSection() {
-  const { data: me } = useApi<{ email: string; version: string }>("/me", 0);
+  const { data: me } = useApi<{ email: string; version: string; domain: string }>("/me", 0);
   const [password, setPassword] = useState(false);
 
   async function signOut() {
@@ -248,6 +248,9 @@ function AccountSection() {
         </Setting>
         <Setting label="Password" hint="Changing it signs out your other devices.">
           <Button size="sm" onClick={() => setPassword(true)}>Change</Button>
+        </Setting>
+        <Setting label="HTTPS" hint={me?.domain ? "PingBuddy gets and renews the certificates itself." : "From your proxy. Set DOMAIN to let PingBuddy do it."}>
+          <span className="pb-setting-value pb-mono">{me?.domain || "–"}</span>
         </Setting>
         <Setting label="Version" hint={<span className="pb-links">
           <a className="pb-link" href="https://github.com/snowztech/pingbuddy/releases" target="_blank" rel="noopener">Release notes <ArrowUpRightIcon size={12} /></a>

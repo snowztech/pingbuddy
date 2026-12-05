@@ -6,6 +6,8 @@ Notable changes to PingBuddy. The format follows [Keep a Changelog](https://keep
 
 ### Added
 
+- Built-in HTTPS: set `DOMAIN` and PingBuddy gets free Let's Encrypt certificates for the dashboard and every status page domain, so no proxy is needed. The install script takes `DOMAIN=` too.
+- `pingbuddy healthcheck`, which Docker now uses, so the health check works with or without `DOMAIN`.
 - Status pages can live on their own domain, like status.acme.com. The page editor shows the DNS record and proxy line to add, and a Check domain button says what's left.
 - Heartbeats: a cron job or script pings its own URL each time it works, and PingBuddy alerts when a ping is late. Add one under Jobs with Wait for a ping.
 - Creating the first account asks for a setup code from PingBuddy's log, so nobody who finds a fresh install can claim it.

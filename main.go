@@ -5,11 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -31,6 +33,7 @@ Usage:
   pingbuddy                 start the server and dashboard
   pingbuddy backup <file>   write a copy of the database to file, safe while the server runs
   pingbuddy reset-password  set a new random password and sign out everywhere
+  pingbuddy healthcheck     exit 0 when the running server is fine, for Docker
   pingbuddy version         print the version
 
 Settings come from environment variables, see the README.
@@ -49,6 +52,8 @@ func main() {
 		err = backup(os.Args[2:])
 	case "reset-password":
 		err = resetPassword()
+	case "healthcheck":
+		err = healthcheck()
 	case "version", "--version", "-v":
 		fmt.Println(version)
 	case "help", "--help", "-h":
@@ -146,19 +151,54 @@ func run() error {
 	wg.Go(func() { runner.Run(ctx) })
 	wg.Go(func() { prune(ctx, db) })
 
-	srv := &http.Server{Addr: ":" + envOr("PORT", "8080"), Handler: routes(api.New(db, mail, version), runner.Ping)}
-	go func() {
-		<-ctx.Done()
-		shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		srv.Shutdown(shutdown)
-	}()
+	apiServer := api.New(db, mail, version)
+	apiServer.Domain = strings.ToLower(strings.TrimSpace(os.Getenv("DOMAIN")))
+	handler := routes(apiServer, runner.Ping)
 
-	log.Printf("pingbuddy %s listening on %s, data in %s", version, srv.Addr, dataDir)
-	err = srv.ListenAndServe()
+	servers := []*http.Server{{Addr: ":" + envOr("PORT", "8080"), Handler: handler}}
+	where := "http://localhost" + servers[0].Addr
+	if d := apiServer.Domain; d != "" {
+		plain, secure := autoHTTPS(d, dataDir, db.IsStatusDomain, handler)
+		servers, where = []*http.Server{plain, secure}, "https://"+d
+		log.Printf("https: certificates for %s come from Let's Encrypt on the first visit, so its DNS must point at this server", d)
+	}
+	// Open every port before serving any, so a port that's taken stops
+	// PingBuddy with a clear message instead of half starting.
+	listeners := make([]net.Listener, len(servers))
+	for i, s := range servers {
+		if listeners[i], err = net.Listen("tcp", s.Addr); err != nil {
+			for _, l := range listeners[:i] {
+				l.Close()
+			}
+			stop()
+			wg.Wait()
+			return listenError(s.Addr, apiServer.Domain != "", err)
+		}
+	}
+	errs := make(chan error, len(servers))
+	for i, s := range servers {
+		go func() {
+			if s.TLSConfig != nil {
+				errs <- s.ServeTLS(listeners[i], "", "")
+			} else {
+				errs <- s.Serve(listeners[i])
+			}
+		}()
+	}
+
+	log.Printf("pingbuddy %s running at %s, data in %s", version, where, dataDir)
+	select {
+	case <-ctx.Done():
+	case err = <-errs:
+	}
+	shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	for _, s := range servers {
+		s.Shutdown(shutdown)
+	}
 	stop()
 	wg.Wait()
-	if errors.Is(err, http.ErrServerClosed) {
+	if err == nil || errors.Is(err, http.ErrServerClosed) {
 		return nil
 	}
 	return err

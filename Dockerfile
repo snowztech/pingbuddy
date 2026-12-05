@@ -26,9 +26,9 @@ COPY --from=builder /out/pingbuddy /usr/local/bin/pingbuddy
 ENV DATA_DIR=/data
 USER pingbuddy
 VOLUME /data
-EXPOSE 8080
+EXPOSE 8080 80 443
 
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
-  CMD wget -q -O /dev/null http://127.0.0.1:8080/healthz || exit 1
+  CMD ["pingbuddy", "healthcheck"]
 
 ENTRYPOINT ["pingbuddy"]

@@ -5,6 +5,10 @@
 #
 # On Linux with systemd it also runs PingBuddy as a service that starts on boot.
 # Run it again to upgrade. PINGBUDDY_VERSION=v1.2.3 picks a version.
+#
+# With a domain pointed at the server, PingBuddy handles HTTPS itself:
+#
+#   curl -fsSL https://raw.githubusercontent.com/snowztech/pingbuddy/main/install.sh | DOMAIN=pingbuddy.example.com sh
 set -eu
 
 repo=snowztech/pingbuddy
@@ -13,6 +17,7 @@ releases=${PINGBUDDY_RELEASES:-https://github.com/$repo/releases}
 bin_dir=/usr/local/bin
 data_dir=/var/lib/pingbuddy
 env_file=/etc/pingbuddy/pingbuddy.env
+domain=${DOMAIN:-}
 
 say() { printf '%s\n' "$*"; }
 fail() { printf 'pingbuddy: %s\n' "$*" >&2; exit 1; }
@@ -71,6 +76,11 @@ if [ ! -f "$env_file" ]; then
 PORT=8080
 DATA_DIR=$data_dir
 
+# Your domain, pointed at this server. PingBuddy then serves HTTPS on 443
+# with a free Let's Encrypt certificate, and PORT is no longer used.
+# Leave it out when a proxy like Caddy or Traefik already does HTTPS.
+# DOMAIN=pingbuddy.example.com
+
 # Email, for email alerts and password reset codes. Optional.
 # The easy way is Resend (https://resend.com):
 # EMAIL_FROM=alerts@your-domain.com
@@ -85,6 +95,11 @@ EOF
   $sudo chown root:pingbuddy "$env_file"
   $sudo chmod 640 "$env_file"
 fi
+if [ -n "$domain" ]; then
+  # Drop any DOMAIN line, commented or not, and add the one asked for.
+  $sudo sed -i '/^#\{0,1\} *DOMAIN=/d' "$env_file"
+  printf 'DOMAIN=%s\n' "$domain" | $sudo tee -a "$env_file" >/dev/null
+fi
 
 $sudo tee /etc/systemd/system/pingbuddy.service >/dev/null <<EOF
 [Unit]
@@ -97,6 +112,8 @@ User=pingbuddy
 EnvironmentFile=$env_file
 ExecStart=$bin_dir/pingbuddy
 Restart=on-failure
+# Lets it serve HTTPS on ports 80 and 443 without running as root.
+AmbientCapabilities=CAP_NET_BIND_SERVICE
 NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true
@@ -112,7 +129,10 @@ started=$(date '+%Y-%m-%d %H:%M:%S')
 $sudo systemctl restart pingbuddy
 
 port=$($sudo sed -n 's/^PORT=//p' "$env_file")
+domain=$($sudo sed -n 's/^DOMAIN=//p' "$env_file" | tail -n 1)
 host=$(hostname -I 2>/dev/null | awk '{print $1}')
+address=http://${host:-your-server}:${port:-8080}
+[ -n "$domain" ] && address=https://$domain
 # A fresh install logs a setup code, needed to create the first account. Each
 # start makes a new one, so only read what this start logged.
 code=""
@@ -122,11 +142,22 @@ for _ in 1 2 3 4 5 6 7 8 9 10; do
   sleep 1
 done
 say ""
+sleep 1
+if ! $sudo systemctl is-active --quiet pingbuddy; then
+  say "PingBuddy didn't start. The last lines of its log:"
+  $sudo journalctl -u pingbuddy --no-pager -n 5 -o cat
+  exit 1
+fi
 if [ -n "$code" ]; then
-  say "PingBuddy is running. Open http://${host:-your-server}:${port:-8080} and create your account"
+  say "PingBuddy is running. Open $address and create your account"
   say "with this setup code: $code"
 else
-  say "PingBuddy is running at http://${host:-your-server}:${port:-8080}"
+  say "PingBuddy is running at $address"
 fi
 say "  Settings: $env_file"
 say "  Logs:     journalctl -u pingbuddy"
+if [ -z "$domain" ]; then
+  say ""
+  say "Got a domain? Point it at this server, then run the installer again with it, for HTTPS:"
+  say "  curl -fsSL https://raw.githubusercontent.com/$repo/main/install.sh | DOMAIN=pingbuddy.example.com sh"
+fi

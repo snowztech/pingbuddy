@@ -7,6 +7,9 @@ services:
     restart: unless-stopped
     ports:
       - "8080:8080"
+      # With DOMAIN set in .env, PingBuddy does HTTPS itself. Use these instead:
+      # - "80:80"
+      # - "443:443"
     volumes:
       - pingbuddy:/data
     env_file:

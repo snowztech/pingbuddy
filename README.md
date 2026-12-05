@@ -88,15 +88,23 @@ Open `http://your-server:8080` and create your account. It asks for a **setup co
 
 ### Your own domain
 
-To reach the dashboard at a domain like `pingbuddy.example.com` with HTTPS, point the domain at your server and put PingBuddy behind the proxy you already run. With [Caddy](https://caddyserver.com), this is the whole `Caddyfile`:
+Point a domain like `pingbuddy.example.com` at your server with a DNS record. Then pick one:
+
+**PingBuddy does HTTPS.** For a server with nothing else on ports 80 and 443. Set `DOMAIN` and PingBuddy gets a free certificate from Let's Encrypt and renews it on its own. With the install script, run it again with your domain:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/snowztech/pingbuddy/main/install.sh | DOMAIN=pingbuddy.example.com sh
+```
+
+With Docker Compose, put `DOMAIN=pingbuddy.example.com` in `.env` and switch the ports in `compose.yaml` to `80:80` and `443:443`.
+
+**Your proxy does HTTPS.** If Caddy, Traefik, Coolify or Dokploy already runs on the server, leave `DOMAIN` out and point the proxy at port 8080. With [Caddy](https://caddyserver.com), this is the whole `Caddyfile`:
 
 ```
 pingbuddy.example.com {
 	reverse_proxy localhost:8080
 }
 ```
-
-Coolify, Dokploy and Traefik work the same way: give PingBuddy a domain and point it at port 8080.
 
 ## Using it
 
@@ -108,7 +116,7 @@ Paste a URL and press **Watch**. Paste several at once to add them all. PingBudd
 
 Under **Status**, make a page and pick the monitors it shows. Visitors see each service's status and 90 days of history, never your URLs or errors. A page lives at `/status/<address>` on your PingBuddy.
 
-To put it on its own domain, like `status.acme.com`, fill in the page's **Domain** section and save. It then shows you the DNS record to add and the line for your proxy. **Check domain** tells you what's left, or that it's working. On that domain, visitors only ever see the status page, never your dashboard.
+To put it on its own domain, like `status.acme.com`, fill in the page's **Domain** section and save. It then shows you the DNS record to add, and the line for your proxy if you use one. When PingBuddy does HTTPS, the DNS record is all it takes. **Check domain** tells you what's left, or that it's working. On that domain, visitors only ever see the status page, never your dashboard.
 
 ### Heartbeats
 
@@ -134,7 +142,8 @@ Everything has a default, so none of these are needed to start. With Compose the
 
 | Variable | Default | What it does |
 | --- | --- | --- |
-| `PORT` | `8080` | Port the dashboard listens on. |
+| `DOMAIN` | | Your dashboard's domain, when PingBuddy does HTTPS itself on ports 80 and 443. Leave it out behind a proxy. |
+| `PORT` | `8080` | Port the dashboard listens on, when `DOMAIN` isn't set. |
 | `DATA_DIR` | `data`, `/data` in Docker | Where `pingbuddy.db` lives. Back up this folder. |
 | `EMAIL_FROM` | | Address email alerts and password reset codes come from, like `alerts@your-domain.com`. |
 | `RESEND_API_KEY` | | Send email through [Resend](https://resend.com). The easiest way to get email working. |
@@ -143,6 +152,16 @@ Everything has a default, so none of these are needed to start. With Compose the
 | `SMTP_USERNAME`, `SMTP_PASSWORD` | | SMTP login. |
 
 Email is optional. Without it, PingBuddy still alerts on Discord, Slack and webhooks, and a password reset code shows up in its log.
+
+## Updating
+
+Your monitors, history and settings carry over: PingBuddy updates its database on start. [Release notes](https://github.com/snowztech/pingbuddy/releases) say what changed.
+
+- **Docker Compose:** `docker compose pull && docker compose up -d`
+- **Docker:** `docker pull ghcr.io/snowztech/pingbuddy`, then remove the container and run the same `docker run` again. The `pingbuddy` volume keeps your data.
+- **Install script:** run it again. It keeps your settings in `/etc/pingbuddy/pingbuddy.env`.
+
+Settings shows the version you run.
 
 ## Your data
 
