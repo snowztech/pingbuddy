@@ -225,6 +225,7 @@ export function MonitorPage({ id }: { id: string }) {
       {state === "down" && m.last_check?.error && (
         <Callout variant="danger" title="This site is down">
           The last check failed: <code>{m.last_check.error}</code>
+          {m.last_check.error === "status 404" && <NotFoundHint monitor={m} onEdit={() => setEditing(true)} onChanged={() => { reload(); reloadChecks(); }} />}
         </Callout>
       )}
 
@@ -295,5 +296,38 @@ export function MonitorPage({ id }: { id: string }) {
         Every past check is deleted, so uptime and charts start over. The monitor and its settings stay.
       </Confirm>
     </>
+  );
+}
+
+/**
+ * A 404 often means the address has no page, not that the server is down:
+ * an API or a relay with nothing at its homepage. Offer the health page it
+ * has instead, when PingBuddy finds one.
+ */
+function NotFoundHint({ monitor, onEdit, onChanged }: { monitor: Monitor; onEdit: () => void; onChanged: () => void }) {
+  const { data } = useApi<{ url: string }>(`/monitors/${monitor.id}/health-path`, 0);
+  if (!data) return null;
+  const found = data.url;
+
+  async function watch() {
+    await api("PUT", `/monitors/${monitor.id}`, monitorInput({ ...monitor, url: found }));
+    toast(`Now watching ${found.replace(/^https?:\/\//, "")}.`, { tone: "success" });
+    onChanged();
+  }
+
+  return (
+    <div className="pb-hint">
+      {found ? (
+        <>
+          <p>The server answers, but has no page at this address. It does have <code>{new URL(found).pathname}</code>, which apps use to say they're fine.</p>
+          <Button size="sm" onClick={watch}>Watch {new URL(found).pathname} instead</Button>
+        </>
+      ) : (
+        <>
+          <p>The server answers, but has no page at this address. Watch a page that exists, like your app's health check URL.</p>
+          <Button size="sm" onClick={onEdit}>Change URL</Button>
+        </>
+      )}
+    </div>
   );
 }

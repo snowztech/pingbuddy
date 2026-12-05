@@ -152,6 +152,7 @@ export function ResponseChart({ checks }: { checks: Check[] }) {
             ))}
             {area && <path d={area} fill="url(#pb-fade)" className="pb-area" />}
             {line && <path d={line} pathLength={1} className="pb-line" />}
+            {pts.length === 1 && <circle cx={pts[0][0]} cy={pts[0][1]} r={3} className="pb-dot" />}
             {h && (
               <>
                 <line x1={x(hover!)} x2={x(hover!)} y1={pad.top} y2={pad.top + plotH} className="pb-cursor" />
