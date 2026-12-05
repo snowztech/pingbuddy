@@ -146,3 +146,5 @@ export interface StatusPageConfig {
   domain: string;
   monitors: { monitor_id: number; name: string }[];
 }
+
+export type Me = { email: string; version: string; domain: string; update: string; update_check: boolean; install: string };

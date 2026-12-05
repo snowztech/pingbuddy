@@ -153,6 +153,7 @@ func run() error {
 
 	apiServer := api.New(db, mail, version)
 	apiServer.Domain = strings.ToLower(strings.TrimSpace(os.Getenv("DOMAIN")))
+	wg.Go(func() { apiServer.WatchReleases(ctx) })
 	handler := routes(apiServer, runner.Ping)
 
 	servers := []*http.Server{{Addr: ":" + envOr("PORT", "8080"), Handler: handler}}

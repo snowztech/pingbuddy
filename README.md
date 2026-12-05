@@ -161,7 +161,7 @@ Your monitors, history and settings carry over: PingBuddy updates its database o
 - **Docker:** `docker pull ghcr.io/snowztech/pingbuddy`, then remove the container and run the same `docker run` again. The `pingbuddy` volume keeps your data.
 - **Install script:** run it again. It keeps your settings in `/etc/pingbuddy/pingbuddy.env`.
 
-Settings shows the version you run.
+When a new version is out, Settings says so and shows the command for your install. To know, PingBuddy asks GitHub once a day. You can turn that off in Settings.
 
 ## Your data
 

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Button, SettingsIcon } from "@snowztech/ui";
 import { ThemeToggle } from "@snowztech/ui/client";
-import { api, ApiError } from "./api";
+import { api, ApiError, useApi, type Me } from "./api";
 import { AuthPage } from "./pages/auth";
 import { JobPage, JobsPage } from "./pages/jobs";
 import { MonitorPage, MonitorsPage } from "./pages/monitors";
@@ -66,6 +66,11 @@ const nav = [
 
 function Shell() {
   const path = usePath();
+  const { data: me, reload } = useApi<Me>("/me", 3_600_000);
+  useEffect(() => {
+    addEventListener("pingbuddy:me", reload);
+    return () => removeEventListener("pingbuddy:me", reload);
+  }, [reload]);
 
   return (
     <>
@@ -83,7 +88,7 @@ function Shell() {
           </nav>
           <div className="pb-header-end">
             <ThemeToggle />
-            <Link to="/settings" className="sn-icon-btn" aria-label="Settings" aria-current={path === "/settings" ? "page" : undefined}>
+            <Link to="/settings" className="sn-icon-btn pb-gear" data-dot={me?.update ? "" : undefined} aria-label={me?.update ? "Settings, an update is out" : "Settings"} aria-current={path === "/settings" ? "page" : undefined}>
               <SettingsIcon size={18} />
             </Link>
           </div>

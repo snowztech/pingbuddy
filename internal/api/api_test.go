@@ -60,7 +60,7 @@ func newClient(t *testing.T, base string) client {
 	return client{t: t, base: base, http: &http.Client{Jar: jar}}
 }
 
-func startServer(t *testing.T) (client, *store.Store) {
+func startServer(t *testing.T) (client, *Server) {
 	t.Helper()
 	db, err := store.Open(t.TempDir())
 	if err != nil {
@@ -72,7 +72,7 @@ func startServer(t *testing.T) (client, *store.Store) {
 	t.Cleanup(srv.Close)
 	c := newClient(t, srv.URL)
 	c.setupCode = api.setupCode
-	return c, db
+	return c, api
 }
 
 func TestFirstRunSetupHappensOnce(t *testing.T) {
@@ -92,7 +92,7 @@ func TestFirstRunSetupHappensOnce(t *testing.T) {
 	if code := c.do("POST", "/api/setup", setupBody(c.setupCode, "Me@Example.com ", "correct horse"), nil); code != 200 {
 		t.Fatalf("setup: got %d, want 200", code)
 	}
-	var me map[string]string
+	var me map[string]any
 	if code := c.do("GET", "/api/me", nil, &me); code != 200 || me["email"] != "me@example.com" {
 		t.Fatalf("after setup: got %d %v, want signed in as me@example.com", code, me)
 	}
@@ -150,7 +150,8 @@ func TestCrossSiteRequestsAreRefused(t *testing.T) {
 }
 
 func TestMonitors(t *testing.T) {
-	c, db := startServer(t)
+	c, srv := startServer(t)
+	db := srv.store
 	c.do("POST", "/api/setup", setupBody(c.setupCode, "me@example.com", "correct horse"), nil)
 
 	if code := c.do("POST", "/api/monitors", map[string]any{"url": "example.com"}, nil); code != 400 {
@@ -353,7 +354,8 @@ func TestData(t *testing.T) {
 }
 
 func TestStatusPages(t *testing.T) {
-	c, db := startServer(t)
+	c, srv := startServer(t)
+	db := srv.store
 	c.do("POST", "/api/setup", setupBody(c.setupCode, "me@example.com", "correct horse"), nil)
 	ctx := context.Background()
 	api, _ := db.AddMonitor(ctx, store.Monitor{URL: "https://api.example.com/health?token=secret", IntervalMinutes: 5, AlertAll: true})
@@ -436,7 +438,7 @@ func TestChangePassword(t *testing.T) {
 	other := newClient(t, c.base)
 	other.do("POST", "/api/login", credentials{"me@example.com", "correct horse"}, nil)
 
-	var me map[string]string
+	var me map[string]any
 	if c.do("GET", "/api/me", nil, &me); me["version"] != "test" {
 		t.Fatalf("me: %v, want the version", me)
 	}
@@ -461,7 +463,8 @@ func TestChangePassword(t *testing.T) {
 }
 
 func TestResetPassword(t *testing.T) {
-	c, db := startServer(t)
+	c, srv := startServer(t)
+	db := srv.store
 	if _, _, err := ResetPassword(context.Background(), db); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("before setup: err = %v, want ErrNotFound", err)
 	}
@@ -518,7 +521,8 @@ func TestResetPasswordFromTheSignInPage(t *testing.T) {
 }
 
 func TestHealthzReadsTheDatabase(t *testing.T) {
-	c, db := startServer(t)
+	c, srv := startServer(t)
+	db := srv.store
 	if code := c.do("GET", "/healthz", nil, nil); code != 200 {
 		t.Fatalf("healthy: got %d, want 200", code)
 	}
@@ -567,7 +571,8 @@ func TestHeartbeatKeepsItsToken(t *testing.T) {
 }
 
 func TestStatusPageDomain(t *testing.T) {
-	c, db := startServer(t)
+	c, srv := startServer(t)
+	db := srv.store
 	c.do("POST", "/api/setup", setupBody(c.setupCode, "me@example.com", "correct horse"), nil)
 
 	var first, p store.StatusPageConfig
@@ -582,7 +587,7 @@ func TestStatusPageDomain(t *testing.T) {
 		t.Fatalf("domain without a dot: got %d, want 400", code)
 	}
 
-	srv := New(db, notify.Mail{}, "test")
+	srv = New(db, notify.Mail{}, "test")
 	site := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("site")) })
 	app := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("app")) })
 	h := srv.StatusSite(site, app)

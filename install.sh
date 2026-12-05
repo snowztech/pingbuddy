@@ -54,9 +54,17 @@ curl -fsSL "$url/checksums.txt" -o "$tmp/checksums.txt" || fail "couldn't downlo
   if command -v sha256sum >/dev/null; then sha256sum -c want.txt; else shasum -a 256 -c want.txt; fi
 ) >/dev/null 2>&1 || fail "the download doesn't match its checksum, try again"
 tar -xzf "$tmp/$name" -C "$tmp"
+old=$("$bin_dir/pingbuddy" version 2>/dev/null || true)
 $sudo mkdir -p "$bin_dir"
 $sudo install -m 755 "$tmp/pingbuddy" "$bin_dir/pingbuddy"
-say "Installed PingBuddy $("$bin_dir/pingbuddy" version) to $bin_dir/pingbuddy"
+new=$("$bin_dir/pingbuddy" version)
+if [ -z "$old" ]; then
+  say "Installed PingBuddy $new to $bin_dir/pingbuddy"
+elif [ "$old" = "$new" ]; then
+  say "PingBuddy $new is already the latest"
+else
+  say "Updated PingBuddy from $old to $new. Your data and settings stay."
+fi
 
 if [ "$os" != linux ] || ! command -v systemctl >/dev/null || [ ! -d /run/systemd/system ]; then
   say ""
