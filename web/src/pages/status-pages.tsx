@@ -290,9 +290,11 @@ const isIP = (host: string) => /^[\d.]+$/.test(host) || host.includes(":");
 
 /** The steps to put a page on its own domain, with a check that says what's left. */
 function DomainSetup({ page }: { page: StatusPageConfig }) {
+  const { data: me } = useApi<{ domain: string }>("/me", 0);
   const [checking, setChecking] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; message: string }>();
-  const here = location.hostname;
+  const auto = !!me?.domain; // PingBuddy handles HTTPS itself, no proxy step
+  const here = me?.domain || location.hostname;
   // A CNAME follows the dashboard if it moves. Opened by IP, there's no name to point at.
   const record = isIP(here) ? { type: "A", value: here } : { type: "CNAME", value: here };
   const caddy = `${page.domain} {\n  reverse_proxy localhost:8080\n}`;
@@ -318,12 +320,14 @@ function DomainSetup({ page }: { page: StatusPageConfig }) {
           <span><small>Value</small><span className="pb-dns-value"><code>{record.value}</code><CopyButton value={record.value} size={14} /></span></span>
         </div>
       </li>
+      {!auto && (
+        <li>
+          <b>Add the domain to your proxy</b>, so it reaches PingBuddy and gets HTTPS. With Caddy:
+          <div className="pb-code"><code>{caddy}</code><CopyButton value={caddy} size={14} /></div>
+        </li>
+      )}
       <li>
-        <b>Add the domain to your proxy</b>, so it reaches PingBuddy and gets HTTPS. With Caddy:
-        <div className="pb-code"><code>{caddy}</code><CopyButton value={caddy} size={14} /></div>
-      </li>
-      <li>
-        <b>Check it.</b>
+        <b>Check it.</b>{auto && " PingBuddy gets the HTTPS certificate on the first visit, which can take a few seconds."}
         <div className="pb-check">
           <Button type="button" onClick={check} disabled={checking}>{checking ? "Checking…" : "Check domain"}</Button>
           {result && <p role="status" data-tone={result.ok ? "up" : "down"}>{result.ok && <CheckIcon size={14} />}{result.message}</p>}

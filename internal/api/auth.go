@@ -118,7 +118,7 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) me(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]string{"email": userFrom(r.Context()).Email, "version": s.version})
+	writeJSON(w, http.StatusOK, map[string]string{"email": userFrom(r.Context()).Email, "version": s.version, "domain": s.Domain})
 }
 
 // changePassword asks for the current password, so a session left open on

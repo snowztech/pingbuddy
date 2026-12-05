@@ -55,7 +55,8 @@ func (s *Server) checkDomain(w http.ResponseWriter, r *http.Request) {
 	writeError(w, store.ErrNotFound)
 }
 
-var probeClient = &http.Client{Timeout: 8 * time.Second}
+// Long enough for PingBuddy to get a certificate on the first https visit.
+var probeClient = &http.Client{Timeout: 30 * time.Second}
 
 func (s *Server) probe(ctx context.Context, domain string) domainCheck {
 	if addrs, err := net.DefaultResolver.LookupHost(ctx, domain); err != nil || len(addrs) == 0 {
@@ -77,6 +78,8 @@ func (s *Server) probe(ctx context.Context, domain string) domainCheck {
 		switch got := string(body); {
 		case got == s.instance+" status" && scheme == "https":
 			return domainCheck{OK: true, Message: "All set. Visitors see this page at https://" + domain + "."}
+		case got == s.instance+" status" && s.Domain != "":
+			return domainCheck{Message: "It works over http, but HTTPS failed. See PingBuddy's log for why the certificate didn't come."}
 		case got == s.instance+" status":
 			return domainCheck{Message: "It works, but only over http. Turn on HTTPS for " + domain + " in your proxy."}
 		case got == s.instance+" dashboard":
@@ -84,6 +87,9 @@ func (s *Server) probe(ctx context.Context, domain string) domainCheck {
 		case strings.HasSuffix(got, " status") || strings.HasSuffix(got, " dashboard"):
 			return domainCheck{Message: domain + " reaches a different PingBuddy. Point it at this server."}
 		}
+	}
+	if lastErr != nil && s.Domain != "" {
+		return domainCheck{Message: domain + " doesn't reach PingBuddy yet: " + reason.Of(lastErr) + ". Check the DNS record points here. PingBuddy's log says more if the certificate failed."}
 	}
 	if lastErr != nil {
 		return domainCheck{Message: domain + " doesn't reach PingBuddy yet: " + reason.Of(lastErr) + ". Check the DNS record points here, and add the domain to your proxy."}

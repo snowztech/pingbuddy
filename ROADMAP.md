@@ -23,7 +23,7 @@ We don't try to beat Uptime Kuma at uptime. PingBuddy's angle is **uptime and sc
 docker run -d -p 8080:8080 -v pingbuddy:/data ghcr.io/snowztech/pingbuddy
 ```
 
-Or Docker Compose, or `install.sh`, which runs the binary under systemd. Everything lives in one SQLite file, so a backup is one file. Your own domain and HTTPS come from whatever proxy you already run (Caddy, Traefik, Coolify), and later from PingBuddy itself for people with no proxy.
+Or Docker Compose, or `install.sh`, which runs the binary under systemd. Everything lives in one SQLite file, so a backup is one file. Your own domain and HTTPS come from PingBuddy itself (set `DOMAIN`), or from whatever proxy you already run (Caddy, Traefik, Coolify).
 
 ## Phase 1: one binary
 
@@ -66,7 +66,7 @@ Small scope, done well.
 - [x] One page can group several monitors, with current status and 7, 30 or 90 days of history for each.
 - [x] A logo and a link back to your site.
 - [x] Custom domain per page, with the DNS record to add and a check that says what's left.
-- [ ] Built-in HTTPS: set `DOMAIN` and PingBuddy gets its own certificates, for the dashboard and every status page domain. For people with no proxy.
+- [x] Built-in HTTPS: set `DOMAIN` and PingBuddy gets its own certificates, for the dashboard and every status page domain. For people with no proxy.
 - [ ] An uptime badge for READMEs.
 
 **Run it for real**
