@@ -187,7 +187,7 @@ function uptimeOf(days: Day[]) {
 }
 
 /** One pill per day, green when nothing failed, amber when a little did, red when a lot did. */
-export function DayBars({ days, count = 90, title }: { days: Day[]; count?: number; title?: React.ReactNode }) {
+export function DayBars({ days, count = 90, title, foot = true }: { days: Day[]; count?: number; title?: React.ReactNode; foot?: boolean }) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number>();
   const byDate = new Map(days.map((d) => [d.date, d]));
@@ -227,10 +227,12 @@ export function DayBars({ days, count = 90, title }: { days: Day[]; count?: numb
           </Tip>
         )}
       </div>
-      <div className="pb-chart-foot">
-        <span>{count} days ago</span>
-        <span>Today</span>
-      </div>
+      {foot && (
+        <div className="pb-chart-foot">
+          <span>{count} days ago</span>
+          <span>Today</span>
+        </div>
+      )}
     </div>
   );
 }

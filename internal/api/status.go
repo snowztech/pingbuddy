@@ -3,6 +3,7 @@ package api
 import (
 	"errors"
 	"net/http"
+	"net/url"
 	"regexp"
 	"strings"
 	"time"
@@ -90,6 +91,8 @@ func readStatusPage(w http.ResponseWriter, r *http.Request) (store.StatusPageCon
 	p.Title = strings.TrimSpace(p.Title)
 	p.Description = strings.TrimSpace(p.Description)
 	p.Slug = strings.TrimSpace(p.Slug)
+	p.LogoURL = strings.TrimSpace(p.LogoURL)
+	p.SiteURL = strings.TrimSpace(p.SiteURL)
 	if p.Slug == "" {
 		p.Slug = slugify(p.Title)
 	}
@@ -102,6 +105,10 @@ func readStatusPage(w http.ResponseWriter, r *http.Request) (store.StatusPageCon
 		return p, errBadInput("keep the description under 200 characters")
 	case len(p.Slug) > 40 || !slugPattern.MatchString(p.Slug):
 		return p, errBadInput("use lowercase letters, numbers and dashes for the address, like acme-api")
+	case !webURL(p.LogoURL):
+		return p, errBadInput("the logo needs a link to an image, like https://acme.com/logo.svg")
+	case !webURL(p.SiteURL):
+		return p, errBadInput("the website needs a full link, like https://acme.com")
 	}
 	if p.Monitors == nil {
 		p.Monitors = []store.PageMonitor{}
@@ -138,4 +145,14 @@ func slugify(s string) string {
 		out = "status"
 	}
 	return out
+}
+
+// webURL allows an empty value or a plain http(s) link, so a page can't be
+// made to run a javascript: link.
+func webURL(s string) bool {
+	if s == "" {
+		return true
+	}
+	u, err := url.Parse(s)
+	return err == nil && (u.Scheme == "https" || u.Scheme == "http") && u.Host != "" && len(s) <= 500
 }

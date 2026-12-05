@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
-import { Button, Callout, ChevronRightIcon, IconButton, Input, Pulse } from "@snowztech/ui";
+import { Button, Callout, ChevronDownIcon, ChevronRightIcon, IconButton, Input, Pulse } from "@snowztech/ui";
 import { Menu, toast } from "@snowztech/ui/client";
 import { api, monitorInput, useApi, type Channel, type Check, type Day, type Monitor } from "../api";
 import { DayBars, MiniBars, ResponseChart } from "../charts";
-import { MonitorDialog } from "../forms";
+import { MonitorDialog, MonitorPagesDialog } from "../forms";
 import { every, monitorState, ms, percent, slow, withScheme, relative, siteName, stateColor, stateLabel, time } from "../format";
 import { Link, navigate } from "../router";
 import { Confirm, Dots, Loading, LoadError, PageHeader, SiteIcon, Stat } from "../ui";
@@ -96,9 +96,14 @@ function QuickAdd({ onAdded, onMore, big }: { onAdded: (m: Monitor) => void; onM
     >
       <div className="pb-quick-row">
         <Input aria-label="URL to watch" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="example.com" inputMode="url" autoComplete="off" spellCheck={false} size={big ? "lg" : undefined} aria-invalid={!!error || undefined} />
-        <Button type="submit" variant="primary" size={big ? "lg" : undefined} disabled={busy}>Watch</Button>
+        <span className="pb-split">
+          <Button type="submit" variant="primary" size={big ? "lg" : undefined} disabled={busy}>Watch</Button>
+          <button type="button" className="pb-split-more" data-big={big || undefined} onClick={onMore} aria-label="More options" title="More options">
+            <ChevronDownIcon size={14} />
+          </button>
+        </span>
       </div>
-      {error ? <p className="pb-quick-error">{error}</p> : <button type="button" className="pb-quick-more" onClick={onMore}>More options</button>}
+      {error && <p className="pb-quick-error">{error}</p>}
     </form>
   );
 }
@@ -147,6 +152,7 @@ export function MonitorPage({ id }: { id: string }) {
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [clearing, setClearing] = useState(false);
+  const [paging, setPaging] = useState(false);
 
   if (error && !m) return <LoadError error={error} retry={reload} />;
   if (!m) return <Loading rows={2} />;
@@ -174,6 +180,7 @@ export function MonitorPage({ id }: { id: string }) {
               trigger={<IconButton bordered aria-label="More actions"><Dots /></IconButton>}
               items={[
                 { label: "Open site", onSelect: () => window.open(m.url, "_blank", "noopener") },
+                { label: "Status pages", onSelect: () => setPaging(true) },
                 { label: "Clear history", onSelect: () => setClearing(true) },
                 "separator",
                 { label: "Delete", danger: true, onSelect: () => setDeleting(true) },
@@ -244,6 +251,7 @@ export function MonitorPage({ id }: { id: string }) {
       >
         Its check history goes with it. This can't be undone.
       </Confirm>
+      <MonitorPagesDialog open={paging} monitor={m} onClose={() => setPaging(false)} />
       <Confirm
         open={clearing}
         title={`Clear the history of ${siteName(m.url)}?`}

@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { Button, IconButton, UserIcon } from "@snowztech/ui";
-import { Menu, ThemeToggle } from "@snowztech/ui/client";
+import { Button, SettingsIcon } from "@snowztech/ui";
+import { ThemeToggle } from "@snowztech/ui/client";
 import { api, ApiError } from "./api";
 import { AuthPage } from "./pages/auth";
 import { JobPage, JobsPage } from "./pages/jobs";
 import { MonitorPage, MonitorsPage } from "./pages/monitors";
 import { SettingsPage } from "./pages/settings";
+import { StatusPageEditor, StatusPagesPage } from "./pages/status-pages";
 import { StatusPage } from "./pages/status";
 import { Link, navigate, usePath } from "./router";
 import { LoadError } from "./ui";
@@ -48,17 +49,17 @@ function Dashboard() {
     case "signed-out":
       return <AuthPage setup={session.state === "setup"} onDone={(email) => setSession({ state: "in", email })} />;
     case "in":
-      return <Shell email={session.email} onSignOut={() => setSession({ state: "signed-out" })} />;
+      return <Shell />;
   }
 }
 
 const nav = [
   { to: "/", label: "Monitors", match: (p: string) => p === "/" || p.startsWith("/monitors") },
   { to: "/jobs", label: "Jobs", match: (p: string) => p.startsWith("/jobs") },
-  { to: "/settings", label: "Settings", match: (p: string) => p.startsWith("/settings") },
+  { to: "/status-pages", label: "Status", match: (p: string) => p.startsWith("/status-pages") },
 ];
 
-function Shell({ email, onSignOut }: { email: string; onSignOut: () => void }) {
+function Shell() {
   const path = usePath();
 
   return (
@@ -77,21 +78,9 @@ function Shell({ email, onSignOut }: { email: string; onSignOut: () => void }) {
           </nav>
           <div className="pb-header-end">
             <ThemeToggle />
-            <Menu
-              trigger={<IconButton aria-label="Account"><UserIcon size={16} /></IconButton>}
-              items={[
-                { label: email, disabled: true, onSelect: () => {} },
-                "separator",
-                {
-                  label: "Sign out",
-                  onSelect: async () => {
-                    await api("POST", "/logout");
-                    navigate("/");
-                    onSignOut();
-                  },
-                },
-              ]}
-            />
+            <Link to="/settings" className="sn-icon-btn" aria-label="Settings" aria-current={path === "/settings" ? "page" : undefined}>
+              <SettingsIcon size={18} />
+            </Link>
           </div>
         </div>
       </header>
@@ -108,6 +97,8 @@ function Page({ path }: { path: string }) {
   if ((m = path.match(/^\/monitors\/(\d+)$/))) return <MonitorPage key={m[1]} id={m[1]} />;
   if (path === "/jobs") return <JobsPage />;
   if ((m = path.match(/^\/jobs\/(\d+)$/))) return <JobPage key={m[1]} id={m[1]} />;
+  if (path === "/status-pages") return <StatusPagesPage />;
+  if ((m = path.match(/^\/status-pages\/(new|\d+)$/))) return <StatusPageEditor key={m[1]} id={m[1]} />;
   if (path === "/settings") return <SettingsPage />;
   return (
     <div className="pb-empty">

@@ -58,7 +58,7 @@ func startServer(t *testing.T) (client, *store.Store) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	srv := httptest.NewServer(New(db, notify.SMTP{}).Handler())
+	srv := httptest.NewServer(New(db, notify.SMTP{}, "test").Handler())
 	t.Cleanup(srv.Close)
 	return newClient(t, srv.URL), db
 }
@@ -237,8 +237,18 @@ func TestChannels(t *testing.T) {
 		t.Fatalf("unknown kind: got %d, want 400", code)
 	}
 	var ch store.Channel
-	if code := c.do("POST", "/api/channels", store.Channel{Kind: "webhook", Target: hook.URL}, &ch); code != 201 {
-		t.Fatalf("create: got %d, want 201", code)
+	if code := c.do("POST", "/api/channels", store.Channel{Kind: "webhook", Target: hook.URL, Name: "  #ops "}, &ch); code != 201 || ch.Name != "#ops" {
+		t.Fatalf("create: got %d and name %q, want 201 and #ops", code, ch.Name)
+	}
+	if code := c.do("PUT", "/api/channels/1", map[string]string{"name": "On-call"}, nil); code != 204 {
+		t.Fatalf("rename: got %d, want 204", code)
+	}
+	if code := c.do("PUT", "/api/channels/1", map[string]string{"name": strings.Repeat("x", 41)}, nil); code != 400 {
+		t.Fatalf("rename to a long name: got %d, want 400", code)
+	}
+	var list []store.Channel
+	if c.do("GET", "/api/channels", nil, &list); len(list) != 1 || list[0].Name != "On-call" {
+		t.Fatalf("list after rename: got %+v, want one channel named On-call", list)
 	}
 	if code := c.do("POST", "/api/channels/1/test", nil, nil); code != 204 || got["test"] != true {
 		t.Fatalf("test: got %d and %v, want 204 and a test alert at the webhook", code, got)
@@ -314,7 +324,10 @@ func TestStatusPages(t *testing.T) {
 	api, _ := db.AddMonitor(ctx, store.Monitor{URL: "https://api.example.com/health?token=secret", IntervalMinutes: 5, AlertAll: true})
 	site, _ := db.AddMonitor(ctx, store.Monitor{URL: "https://www.example.com", IntervalMinutes: 5, AlertAll: true})
 	db.AddMonitor(ctx, store.Monitor{URL: "https://internal.example", IntervalMinutes: 5, AlertAll: true})
-	db.RecordCheck(ctx, store.Check{MonitorID: api, At: time.Now(), Up: false, Error: "connection refused"})
+	hour := time.Now().Add(-5 * time.Hour)
+	for i, up := range []bool{true, false, false, true, true, false} {
+		db.RecordCheck(ctx, store.Check{MonitorID: api, At: hour.Add(time.Duration(i) * time.Hour), Up: up, Error: "connection refused"})
+	}
 
 	anon := newClient(t, c.base)
 	if code := anon.do("GET", "/api/status", nil, nil); code != 404 {
@@ -354,17 +367,24 @@ func TestStatusPages(t *testing.T) {
 	}
 	var page store.StatusPage
 	json.Unmarshal(raw, &page)
-	if page.Title != "Acme Status!" || len(page.Monitors) != 2 || page.Monitors[0].Name != "www.example.com" || page.Monitors[1].Name != "API" || page.Monitors[1].Status != "down" || len(page.Monitors[1].Days) != 1 {
+	if page.Title != "Acme Status!" || len(page.Monitors) != 2 || page.Monitors[0].Name != "www.example.com" || page.Monitors[1].Name != "API" || page.Monitors[1].Status != "down" {
 		t.Fatalf("status page %+v, want the site then API, in that order", page)
+	}
+
+	if in := page.Incidents; len(in) != 2 || in[0].End != nil || in[1].End == nil || in[1].End.Sub(in[1].Start) != 2*time.Hour || in[1].Name != "API" {
+		t.Fatalf("incidents %+v, want one still going and one that lasted two hours", in)
 	}
 
 	if code := anon.do("GET", "/api/status", nil, &page); code != 200 || page.Title != "Acme Status!" {
 		t.Fatalf("plain /status: %d %q, want the first page", code, page.Title)
 	}
-	if code := c.do("PUT", fmt.Sprintf("/api/status-pages/%d", solo.ID), map[string]any{"title": "API", "slug": "api"}, nil); code != 200 {
+	if code := c.do("PUT", fmt.Sprintf("/api/status-pages/%d", solo.ID), map[string]any{"title": "API", "logo_url": "javascript:alert(1)"}, nil); code != 400 {
+		t.Fatalf("script logo: got %d, want 400", code)
+	}
+	if code := c.do("PUT", fmt.Sprintf("/api/status-pages/%d", solo.ID), map[string]any{"title": "API", "slug": "api", "logo_url": "https://acme.com/logo.svg", "site_url": "https://acme.com"}, nil); code != 200 {
 		t.Fatalf("update: got %d", code)
 	}
-	if code := anon.do("GET", "/api/status/api", nil, &page); code != 200 || len(page.Monitors) != 0 {
+	if code := anon.do("GET", "/api/status/api", nil, &page); code != 200 || len(page.Monitors) != 0 || page.LogoURL != "https://acme.com/logo.svg" || page.SiteURL != "https://acme.com" {
 		t.Fatalf("after update: %d %+v, want the new address and no monitors", code, page)
 	}
 	if code := c.do("DELETE", fmt.Sprintf("/api/status-pages/%d", solo.ID), nil, nil); code != 204 {
@@ -372,5 +392,35 @@ func TestStatusPages(t *testing.T) {
 	}
 	if code := anon.do("GET", "/api/status/api", nil, nil); code != 404 {
 		t.Fatalf("deleted page: got %d, want 404", code)
+	}
+}
+
+func TestChangePassword(t *testing.T) {
+	c, _ := startServer(t)
+	c.do("POST", "/api/setup", credentials{"me@example.com", "correct horse"}, nil)
+	other := newClient(t, c.base)
+	other.do("POST", "/api/login", credentials{"me@example.com", "correct horse"}, nil)
+
+	var me map[string]string
+	if c.do("GET", "/api/me", nil, &me); me["version"] != "test" {
+		t.Fatalf("me: %v, want the version", me)
+	}
+	if code := c.do("PUT", "/api/me/password", map[string]string{"current": "wrong", "new": "battery staple"}, nil); code != 400 {
+		t.Fatalf("wrong current password: got %d, want 400", code)
+	}
+	if code := c.do("PUT", "/api/me/password", map[string]string{"current": "correct horse", "new": "short"}, nil); code != 400 {
+		t.Fatalf("short new password: got %d, want 400", code)
+	}
+	if code := c.do("PUT", "/api/me/password", map[string]string{"current": "correct horse", "new": "battery staple"}, nil); code != 204 {
+		t.Fatalf("change: got %d, want 204", code)
+	}
+	if code := c.do("GET", "/api/me", nil, nil); code != 200 {
+		t.Fatalf("this session after the change: got %d, want it kept", code)
+	}
+	if code := other.do("GET", "/api/me", nil, nil); code != 401 {
+		t.Fatalf("other session after the change: got %d, want it signed out", code)
+	}
+	if code := newClient(t, c.base).do("POST", "/api/login", credentials{"me@example.com", "battery staple"}, nil); code != 200 {
+		t.Fatalf("login with the new password: got %d", code)
 	}
 }

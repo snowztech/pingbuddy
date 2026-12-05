@@ -20,12 +20,17 @@ func (s *Server) listChannels(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) createChannel(w http.ResponseWriter, r *http.Request) {
 	var c store.Channel
-	if err := readJSON(w, r, &c); err != nil {
+	err := readJSON(w, r, &c)
+	if err != nil {
 		writeError(w, err)
 		return
 	}
 	c.ID = 0
 	c.Target = strings.TrimSpace(c.Target)
+	if c.Name, err = channelName(c.Name); err != nil {
+		writeError(w, err)
+		return
+	}
 	switch c.Kind {
 	case "discord", "slack", "webhook":
 		u, err := checkURL(c.Target)
@@ -57,6 +62,35 @@ func (s *Server) createChannel(w http.ResponseWriter, r *http.Request) {
 	}
 	c.ID = id
 	writeJSON(w, http.StatusCreated, c)
+}
+
+func (s *Server) renameChannel(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Name string `json:"name"`
+	}
+	id, err := pathID(r)
+	if err == nil {
+		err = readJSON(w, r, &body)
+	}
+	if err == nil {
+		body.Name, err = channelName(body.Name)
+	}
+	if err == nil {
+		err = s.store.RenameChannel(r.Context(), id, body.Name)
+	}
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func channelName(name string) (string, error) {
+	name = strings.TrimSpace(name)
+	if len([]rune(name)) > 40 {
+		return "", errBadInput("keep the name under 40 characters")
+	}
+	return name, nil
 }
 
 func (s *Server) deleteChannel(w http.ResponseWriter, r *http.Request) {

@@ -101,3 +101,29 @@ export function Dots() {
     </svg>
   );
 }
+
+/** A settings section: what it is on the left, the settings on the right. */
+export function Section({ icon, title, text, children }: { icon: ReactNode; title: string; text: string; children: ReactNode }) {
+  return (
+    <section className="pb-section">
+      <div className="pb-section-head">
+        <h2><span className="pb-section-icon">{icon}</span>{title}</h2>
+        <p>{text}</p>
+      </div>
+      <div className="pb-section-body">{children}</div>
+    </section>
+  );
+}
+
+/** One line of a settings card: a label and hint, then its control. */
+export function Setting({ label, tag, hint, children, tone }: { label: string; tag?: string; hint?: ReactNode; children?: ReactNode; tone?: "danger" }) {
+  return (
+    <div className="pb-setting" data-tone={tone}>
+      <div className="pb-setting-text">
+        <b>{label}{tag && <code className="pb-tag">{tag}</code>}</b>
+        {hint && <span>{hint}</span>}
+      </div>
+      {children && <div className="pb-setting-control">{children}</div>}
+    </div>
+  );
+}
