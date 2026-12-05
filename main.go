@@ -258,6 +258,7 @@ func routes(srv *api.Server, ping http.HandlerFunc) http.Handler {
 
 	site := http.NewServeMux()
 	site.Handle("GET /api/status", apiHandler)
+	site.Handle("GET /api/status/badge.svg", apiHandler)
 	site.Handle("/.well-known/pingbuddy", apiHandler)
 	site.Handle("/", web.StatusSite())
 	return srv.StatusSite(site, app)
