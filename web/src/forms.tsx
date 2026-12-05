@@ -230,7 +230,7 @@ export function JobDialog({ open, job, onClose, onSaved }: {
           </div>
         </div>
       </details>
-      <Field label="Run" htmlFor="j-when">
+      <Field label="Run" htmlFor="j-when" hint="A failed run alerts every channel, and so does the next one that works.">
         <Select id="j-when" value={preset} onChange={(e) => setPreset(e.target.value)}>
           {schedules.map((s) => <option key={s.value} value={s.value}>{s.label.toLowerCase()}</option>)}
           <option value="custom">on a custom schedule…</option>

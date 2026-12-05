@@ -10,7 +10,12 @@ func (w Webhook) Send(ctx context.Context, a Alert) error {
 	if a.Up {
 		status = "up"
 	}
+	kind := "monitor"
+	if a.Job {
+		kind = "job"
+	}
 	return postJSON(ctx, w.URL, map[string]any{
+		"kind":    kind,
 		"url":     a.URL,
 		"status":  status,
 		"error":   a.Error,

@@ -107,7 +107,7 @@ func run() error {
 
 	var wg sync.WaitGroup
 	wg.Go(func() { monitor.New(db, alerter(db, smtp), userAgent).Run(ctx) })
-	wg.Go(func() { jobs.New(db, userAgent).Run(ctx) })
+	wg.Go(func() { jobs.New(db, alerter(db, smtp), userAgent).Run(ctx) })
 	wg.Go(func() { prune(ctx, db) })
 
 	srv := &http.Server{Addr: ":" + envOr("PORT", "8080"), Handler: routes(api.New(db, smtp, version).Handler())}
@@ -128,11 +128,15 @@ func run() error {
 	return err
 }
 
-// alerter sends an alert to the monitor's channels. One failing channel doesn't stop the others.
+// alerter sends an alert to the monitor's channels, or to every channel for a
+// job. One failing channel doesn't stop the others.
 func alerter(db *store.Store, smtp notify.SMTP) func(context.Context, notify.Alert) {
 	return func(ctx context.Context, a notify.Alert) {
 		log.Printf("alert: %s", a.Title())
 		channels, err := db.AlertChannels(ctx, a.MonitorID)
+		if a.Job {
+			channels, err = db.Channels(ctx)
+		}
 		if err != nil {
 			log.Printf("alert: %v", err)
 			return

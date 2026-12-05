@@ -44,7 +44,7 @@ Prefer no Docker? Download the binary for your platform from [Releases](https://
 
 - **Uptime checks.** HTTP(S) with an expected status and text. TCP ports and SSL expiry are coming soon.
 - **Heartbeats** *(coming soon)*. Your backup script calls a URL when it finishes. No call in time, you get an alert.
-- **Scheduled jobs.** Call a URL on a schedule, as a GET or a POST with a body and headers like `Authorization`, and keep the run history.
+- **Scheduled jobs.** Call a URL on a schedule, as a GET or a POST with a body and headers like `Authorization`, keep the run history, and hear about it when a run fails.
 - **Alerts you can trust.** Down only after a few failed tries in a row, one alert per outage, a notice when it's back. Telegram and ntfy are coming soon.
 - **Status pages.** A public page for one or several services.
 - **API and config as code** *(coming soon)*. Manage everything from scripts, or declare it in a `pingbuddy.yaml`.
@@ -82,6 +82,16 @@ Everything has a default, so none of these are needed to start.
 | `SMTP_PORT` | `587` | `587` for STARTTLS, `465` for TLS. |
 | `SMTP_USERNAME`, `SMTP_PASSWORD` | | SMTP login. |
 | `SMTP_FROM` | | Address alerts are sent from. |
+
+Any SMTP service works for email. With [Resend](https://resend.com), for example:
+
+```sh
+SMTP_HOST=smtp.resend.com
+SMTP_PORT=465
+SMTP_USERNAME=resend
+SMTP_PASSWORD=re_your_api_key
+SMTP_FROM=alerts@your-domain.com
+```
 
 ## Your data
 
