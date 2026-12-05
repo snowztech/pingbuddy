@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { Button, Field, IconButton, Select } from "@snowztech/ui";
 import { TrashIcon } from "@snowztech/ui";
-import { toast } from "@snowztech/ui/client";
-import { api, useApi, type Channel, type ChannelKind, type DataInfo } from "../api";
+import { CopyButton, toast } from "@snowztech/ui/client";
+import { api, useApi, type Channel, type ChannelKind, type DataInfo, type Monitor, type StatusPageConfig } from "../api";
 import { bytes, count, dateTime } from "../format";
-import { ChannelDialog, ChannelMark, channelNames as names } from "../forms";
+import { ChannelDialog, ChannelMark, channelNames as names, StatusPageDialog } from "../forms";
 import { Confirm, Loading, LoadError, PageHeader, Stat } from "../ui";
 
 const kinds: ChannelKind[] = ["email", "discord", "slack", "webhook"];
@@ -84,6 +84,8 @@ export function SettingsPage() {
           </ul>
         )}
       </section>
+
+      <StatusPanel />
 
       <DataPanel />
 
@@ -208,6 +210,76 @@ function DataPanel() {
         }}
       >
         Checks and job runs older than that are deleted within the hour. Download a backup first if you might want them.
+      </Confirm>
+    </section>
+  );
+}
+
+function StatusPanel() {
+  const { data: pages, error, reload } = useApi<StatusPageConfig[]>("/status-pages", 0);
+  const { data: monitors } = useApi<Monitor[]>("/monitors", 0);
+  const [editing, setEditing] = useState<StatusPageConfig | "new">();
+  const [removing, setRemoving] = useState<StatusPageConfig>();
+  const link = (p: StatusPageConfig) => `${location.origin}/status/${p.slug}`;
+  const monitorCount = (p: StatusPageConfig) => (p.monitors.length === 1 ? "1 monitor" : `${p.monitors.length} monitors`);
+
+  return (
+    <section className="pb-panel">
+      <div className="pb-panel-head">
+        <div>
+          <h2>Status pages</h2>
+          <p className="pb-muted">Public pages with the uptime of the sites you pick. Visitors never see full URLs or errors.</p>
+        </div>
+        {pages && pages.length > 0 && <Button onClick={() => setEditing("new")}>New page</Button>}
+      </div>
+
+      {error && !pages && <LoadError error={error} retry={reload} />}
+      {!pages && !error && <Loading rows={1} />}
+      {pages?.length === 0 && (
+        <div className="pb-empty pb-empty--inline">
+          <p>Show your users how your sites are doing, on a page you can share.</p>
+          <Button variant="primary" onClick={() => setEditing("new")}>Create a status page</Button>
+        </div>
+      )}
+      {pages && pages.length > 0 && (
+        <ul className="pb-list pb-list--flat">
+          {pages.map((p) => (
+            <li key={p.id} className="pb-row pb-row--wrap">
+              <span className="pb-row-main">
+                <span className="pb-row-title">{p.title}</span>
+                <span className="pb-row-sub">/status/{p.slug} · {monitorCount(p)}</span>
+              </span>
+              <CopyButton value={link(p)} />
+              <Button size="sm" href={`/status/${p.slug}`} target="_blank" rel="noopener">Open</Button>
+              <Button size="sm" onClick={() => setEditing(p)}>Edit</Button>
+              <IconButton size="sm" aria-label={`Delete ${p.title}`} onClick={() => setRemoving(p)}><TrashIcon size={14} /></IconButton>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <StatusPageDialog
+        open={editing != null}
+        page={editing === "new" ? undefined : editing}
+        monitors={monitors ?? []}
+        onClose={() => setEditing(undefined)}
+        onSaved={(p) => {
+          reload();
+          toast(editing === "new" ? `${p.title} is live at /status/${p.slug}` : "Saved", { tone: "success" });
+        }}
+      />
+      <Confirm
+        open={removing != null}
+        title={`Delete ${removing?.title}?`}
+        action="Delete page"
+        onClose={() => setRemoving(undefined)}
+        onConfirm={async () => {
+          await api("DELETE", `/status-pages/${removing!.id}`);
+          setRemoving(undefined);
+          reload();
+        }}
+      >
+        Its link stops working. Your monitors and their history stay.
       </Confirm>
     </section>
   );

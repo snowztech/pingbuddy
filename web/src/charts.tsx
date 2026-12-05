@@ -187,18 +187,18 @@ function uptimeOf(days: Day[]) {
 }
 
 /** One pill per day, green when nothing failed, amber when a little did, red when a lot did. */
-export function DayBars({ days, count = 90 }: { days: Day[]; count?: number }) {
+export function DayBars({ days, count = 90, title }: { days: Day[]; count?: number; title?: React.ReactNode }) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number>();
   const byDate = new Map(days.map((d) => [d.date, d]));
   const slots = Array.from({ length: count }, (_, i) => utcDate(count - 1 - i));
-  const total = uptimeOf(days);
+  const total = uptimeOf(slots.flatMap((s) => byDate.get(s) ?? []));
   const h = hover != null ? byDate.get(slots[hover]) : undefined;
 
   return (
     <div>
       <div className="pb-panel-title">
-        <h2>Last {count} days</h2>
+        <h2>{title ?? `Last ${count} days`}</h2>
         <div className="pb-panel-metric"><span><b>{percent(total)}</b> uptime</span></div>
       </div>
       <div ref={ref} className="pb-chart" role="img" aria-label={`${count}-day uptime ${percent(total)}`} onMouseLeave={() => setHover(undefined)}>

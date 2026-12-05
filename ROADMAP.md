@@ -35,7 +35,7 @@ Move from two services (Next.js app + Go monitor) and MongoDB to a single Go bin
 - [x] **API.** The Next.js server actions become JSON endpoints in the Go server. There are about 17 of them.
 - [x] **Auth.** Password + session cookie in Go. First launch asks you to create the admin account. No next-auth, no OAuth.
 - [x] **UI.** Move the dashboard from Next.js to Vite + React on `@snowztech/ui`. Built into `web/dist` and embedded with `go:embed`.
-- [ ] **Public status page** `/s/:slug` rendered by Go templates. Loads fast, works without JavaScript.
+- [x] **Public status pages** at `/status/<address>`, with the monitors you pick in Settings.
 - [ ] **No billing.** Stripe and the plan limits go. Git history keeps them if a cloud version ever happens.
 - [ ] **Dogfood.** Run it on our own VPS, move our monitors over, shut down Render.
 
@@ -61,7 +61,8 @@ Small scope, done well.
 - [ ] One record per outage: when it started, when it ended, the error it saw. Alerts and status pages read from it.
 
 **Status pages**
-- [ ] One page can group several monitors, with current status and 90-day history for each.
+- [x] One page can group several monitors, with current status and 7, 30 or 90 days of history for each.
+- [ ] Custom domain per page, a logo, and an uptime badge for READMEs.
 
 **Run it for real**
 - [ ] REST API with personal tokens, so a deploy script can pause checks while it ships.

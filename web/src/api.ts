@@ -119,3 +119,17 @@ export interface DataInfo {
   oldest_check: string | null;
   retention_days: number;
 }
+
+export interface StatusPage {
+  title: string;
+  description: string;
+  monitors: { name: string; status: "up" | "down" | "pending" | "paused"; days: Day[] }[];
+}
+
+export interface StatusPageConfig {
+  id: number;
+  slug: string;
+  title: string;
+  description: string;
+  monitors: { monitor_id: number; name: string }[];
+}
