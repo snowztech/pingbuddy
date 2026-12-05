@@ -219,6 +219,14 @@ func TestJobs(t *testing.T) {
 	if code := c.do("POST", "/api/jobs", map[string]any{"url": "https://example.com/cron", "schedule": "0 3 * * *", "method": "post", "body": `{"a":1}`}, &post); code != 201 || post.Method != "POST" || post.Body != `{"a":1}` {
 		t.Fatalf("a POST job: got %d and %+v, want 201 with its method and body", code, post)
 	}
+	if code := c.do("POST", "/api/jobs", map[string]any{"url": "https://example.com/cron", "schedule": "0 3 * * *", "headers": "Bearer abc"}, nil); code != 400 {
+		t.Fatalf("a header with no name: got %d, want 400", code)
+	}
+	var authed store.Job
+	c.do("POST", "/api/jobs", map[string]any{"url": "https://example.com/cron", "schedule": "0 3 * * *", "headers": "\n Authorization: Bearer abc \n"}, &authed)
+	if authed.Headers != "Authorization: Bearer abc" {
+		t.Fatalf("headers: got %q, want them trimmed", authed.Headers)
+	}
 	var get store.Job
 	c.do("POST", "/api/jobs", map[string]any{"url": "https://example.com/cron", "schedule": "0 3 * * *", "body": "dropped"}, &get)
 	if get.Method != "GET" || get.Body != "" {

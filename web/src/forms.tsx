@@ -180,6 +180,7 @@ export function JobDialog({ open, job, onClose, onSaved }: {
   const [url, setUrl] = useState("");
   const [method, setMethod] = useState<Job["method"]>("GET");
   const [body, setBody] = useState("");
+  const [headers, setHeaders] = useState("");
   const [preset, setPreset] = useState(schedules[1].value);
   const [cron, setCron] = useState("");
   useEffect(() => {
@@ -187,6 +188,7 @@ export function JobDialog({ open, job, onClose, onSaved }: {
     setUrl(job?.url ?? "");
     setMethod(job?.method ?? "GET");
     setBody(job?.body ?? "");
+    setHeaders(job?.headers ?? "");
     // The dialog focuses its first control, the method. Typing the URL comes first.
     requestAnimationFrame(() => document.getElementById("j-url")?.focus());
     const known = !job || schedules.some((s) => s.value === job.schedule);
@@ -201,7 +203,7 @@ export function JobDialog({ open, job, onClose, onSaved }: {
       title={job ? "Edit job" : "Schedule a job"}
       submit={job ? "Save" : "Schedule"}
       onSubmit={async () => {
-        const input = { url: withScheme(url), method, body: method === "POST" ? body : "", schedule: preset === "custom" ? cron.trim() : preset, enabled: job?.enabled ?? true };
+        const input = { url: withScheme(url), method, body: method === "POST" ? body : "", headers, schedule: preset === "custom" ? cron.trim() : preset, enabled: job?.enabled ?? true };
         onSaved(job ? await api<Job>("PUT", `/jobs/${job.id}`, input) : await api<Job>("POST", "/jobs", input));
       }}
     >
@@ -219,6 +221,15 @@ export function JobDialog({ open, job, onClose, onSaved }: {
           <Textarea id="j-body" className="pb-mono" value={body} onChange={(e) => setBody(e.target.value)} rows={4} placeholder={'{"task": "cleanup"}'} spellCheck={false} />
         </Field>
       )}
+      <details className="pb-advanced" open={!!job?.headers}>
+        <summary>Headers</summary>
+        <div className="pb-form">
+          <div className="sn-field">
+            <Textarea aria-label="Headers" aria-describedby="j-headers-hint" className="pb-mono" value={headers} onChange={(e) => setHeaders(e.target.value)} rows={3} placeholder="Authorization: Bearer …" autoComplete="off" spellCheck={false} />
+            <p id="j-headers-hint" className="sn-hint">One per line, for a token or a secret your endpoint checks.</p>
+          </div>
+        </div>
+      </details>
       <Field label="Run" htmlFor="j-when">
         <Select id="j-when" value={preset} onChange={(e) => setPreset(e.target.value)}>
           {schedules.map((s) => <option key={s.value} value={s.value}>{s.label.toLowerCase()}</option>)}

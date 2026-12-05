@@ -14,7 +14,7 @@ function jobColor(j: Job) {
 }
 
 async function setEnabled(j: Job, enabled: boolean) {
-  await api("PUT", `/jobs/${j.id}`, { url: j.url, method: j.method, body: j.body, schedule: j.schedule, enabled });
+  await api("PUT", `/jobs/${j.id}`, { url: j.url, method: j.method, body: j.body, headers: j.headers, schedule: j.schedule, enabled });
   toast(enabled ? "Job on. It runs on its schedule." : "Job off. It won't run until you turn it back on.");
 }
 

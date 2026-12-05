@@ -113,6 +113,11 @@ func (r *Runner) run(ctx context.Context, job store.Job) store.JobRun {
 	if method == http.MethodPost {
 		req.Header.Set("Content-Type", contentType(job.Body))
 	}
+	// Saved headers go last, so a job can set its own Content-Type.
+	headers, _ := Headers(job.Headers)
+	for name, values := range headers {
+		req.Header[name] = values
+	}
 
 	resp, err := r.client.Do(req)
 	run.ResponseMS = time.Since(run.At).Milliseconds()
@@ -138,4 +143,23 @@ func contentType(body string) string {
 		return "application/json"
 	}
 	return "text/plain; charset=utf-8"
+}
+
+// Headers reads one "Name: value" per line, the way curl -H and most docs
+// write them. Blank lines are skipped.
+func Headers(text string) (http.Header, error) {
+	h := http.Header{}
+	for _, line := range strings.Split(text, "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		name, value, ok := strings.Cut(line, ":")
+		name, value = strings.TrimSpace(name), strings.TrimSpace(value)
+		if !ok || name == "" || strings.ContainsAny(name, " \t") {
+			return nil, fmt.Errorf("%q is not a header, write it as Name: value", line)
+		}
+		h.Add(name, value)
+	}
+	return h, nil
 }

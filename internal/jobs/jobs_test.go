@@ -58,4 +58,12 @@ func TestRunPostsBody(t *testing.T) {
 	if kind != "text/plain; charset=utf-8" || body != "run" {
 		t.Fatalf("got %q %q, want a plain text POST", kind, body)
 	}
+	var auth string
+	site.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		auth, kind = r.Header.Get("Authorization"), r.Header.Get("Content-Type")
+	})
+	r.run(context.Background(), store.Job{URL: site.URL, Method: "POST", Body: "{}", Headers: "Authorization: Bearer s3cret\nContent-Type: application/vnd.api+json"})
+	if auth != "Bearer s3cret" || kind != "application/vnd.api+json" {
+		t.Fatalf("got %q %q, want the saved headers to win", auth, kind)
+	}
 }

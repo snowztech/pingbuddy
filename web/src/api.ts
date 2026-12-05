@@ -49,6 +49,7 @@ export interface Job {
   url: string;
   method: "GET" | "POST";
   body: string;
+  headers: string;
   schedule: string;
   enabled: boolean;
   next_run: string;
