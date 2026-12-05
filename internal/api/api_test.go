@@ -444,3 +444,14 @@ func TestChangePassword(t *testing.T) {
 		t.Fatalf("login with the new password: got %d", code)
 	}
 }
+
+func TestHealthzReadsTheDatabase(t *testing.T) {
+	c, db := startServer(t)
+	if code := c.do("GET", "/healthz", nil, nil); code != 200 {
+		t.Fatalf("healthy: got %d, want 200", code)
+	}
+	db.Close()
+	if code := c.do("GET", "/healthz", nil, nil); code != 503 {
+		t.Fatalf("database closed: got %d, want 503", code)
+	}
+}
