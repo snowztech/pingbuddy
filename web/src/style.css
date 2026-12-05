@@ -150,7 +150,28 @@ a.pb-row:focus-visible, .pb-stretch:focus-visible { outline: none; box-shadow: i
 /* Favicons are drawn for a light browser tab, so give them one in dark mode too. */
 .pb-site-icon:has(img) { padding: 2px; background: white; }
 .pb-site-icon img { width: 100%; height: 100%; object-fit: contain; }
-.pb-channel-icon { display: grid; flex-shrink: 0; place-items: center; width: 32px; height: 32px; border-radius: var(--sn-radius-control); background: var(--sn-bg-elev-2); color: var(--sn-fg-muted); }
+.pb-channel-icon { display: grid; flex-shrink: 0; place-items: center; width: 36px; height: 36px; border: 1px solid var(--sn-border); border-radius: var(--sn-radius-control); background: var(--sn-bg-elev-2); color: var(--sn-fg); }
+.pb-kind { display: inline-flex; align-items: center; gap: var(--sn-s-2); }
+.pb-choice { display: flex; align-items: center; gap: var(--sn-s-3); cursor: pointer; }
+.pb-choice > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pb-kinds { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: var(--sn-s-3); width: 100%; max-width: 560px; }
+.pb-kind-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sn-s-3);
+  padding: var(--sn-s-5) var(--sn-s-4);
+  border: 1px solid var(--sn-border);
+  border-radius: var(--sn-radius-surface);
+  background: var(--sn-bg-elev-1);
+  color: var(--sn-fg);
+  font: inherit;
+  font-size: var(--sn-text-sm);
+  cursor: pointer;
+  transition: border-color var(--sn-transition), transform var(--sn-transition), background var(--sn-transition);
+}
+.pb-kind-card:hover { border-color: var(--sn-border-strong); background: var(--sn-bg-elev-2); transform: translateY(-1px); }
+.pb-kind-card:focus-visible { outline: none; box-shadow: var(--sn-focus-ring); }
 
 /* Panels and charts */
 .pb-panel { padding: var(--sn-pad-surface); border: 1px solid var(--sn-border); border-radius: var(--sn-radius-surface); background: var(--sn-bg-elev-1); }

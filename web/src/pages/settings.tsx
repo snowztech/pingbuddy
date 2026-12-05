@@ -1,13 +1,12 @@
 import { useState } from "react";
 import { Button, IconButton } from "@snowztech/ui";
-import { BellIcon, BoltIcon, DiscordIcon, MailIcon, TrashIcon } from "@snowztech/ui";
+import { TrashIcon } from "@snowztech/ui";
 import { toast } from "@snowztech/ui/client";
 import { api, useApi, type Channel, type ChannelKind } from "../api";
-import { ChannelDialog } from "../forms";
+import { ChannelDialog, ChannelMark, channelNames as names } from "../forms";
 import { Confirm, Loading, LoadError, PageHeader } from "../ui";
 
-const icons: Record<ChannelKind, typeof MailIcon> = { email: MailIcon, discord: DiscordIcon, slack: BellIcon, webhook: BoltIcon };
-const names: Record<ChannelKind, string> = { email: "Email", discord: "Discord", slack: "Slack", webhook: "Webhook" };
+const kinds: ChannelKind[] = ["email", "discord", "slack", "webhook"];
 
 // Webhook URLs carry their secret in the path, so show only where they go.
 function shown(c: Channel) {
@@ -22,6 +21,7 @@ function shown(c: Channel) {
 export function SettingsPage() {
   const { data: channels, error, reload } = useApi<Channel[]>("/channels", 0);
   const [adding, setAdding] = useState(false);
+  const [start, setStart] = useState<ChannelKind>("email");
   const [removing, setRemoving] = useState<Channel>();
   const [testing, setTesting] = useState<number>();
 
@@ -45,7 +45,7 @@ export function SettingsPage() {
         <div className="pb-panel-head">
           <div>
             <h2>Alerts</h2>
-            <p className="pb-muted">Every channel here hears when a monitor goes down and when it comes back up.</p>
+            <p className="pb-muted">Monitors alert all of these when they go down and come back, unless a monitor picks its own.</p>
           </div>
           {channels && channels.length > 0 && <Button onClick={() => setAdding(true)}>Add channel</Button>}
         </div>
@@ -54,17 +54,23 @@ export function SettingsPage() {
         {!channels && !error && <Loading rows={1} />}
         {channels?.length === 0 && (
           <div className="pb-empty pb-empty--inline">
-            <p>No channels yet, so an outage would go unnoticed. Email, Discord, Slack or any webhook works.</p>
-            <Button variant="primary" onClick={() => setAdding(true)}>Add a channel</Button>
+            <p>Where should PingBuddy tell you about an outage?</p>
+            <div className="pb-kinds">
+              {kinds.map((k) => (
+                <button key={k} type="button" className="pb-kind-card" onClick={() => { setStart(k); setAdding(true); }}>
+                  <ChannelMark kind={k} size={24} />
+                  {names[k]}
+                </button>
+              ))}
+            </div>
           </div>
         )}
         {channels && channels.length > 0 && (
           <ul className="pb-list pb-list--flat">
             {channels.map((c) => {
-              const Icon = icons[c.kind];
               return (
                 <li key={c.id} className="pb-row">
-                  <span className="pb-channel-icon"><Icon size={16} /></span>
+                  <span className="pb-channel-icon"><ChannelMark kind={c.kind} size={18} /></span>
                   <span className="pb-row-main">
                     <span className="pb-row-title">{names[c.kind]}</span>
                     <span className="pb-row-sub">{shown(c)}</span>
@@ -80,6 +86,7 @@ export function SettingsPage() {
 
       <ChannelDialog
         open={adding}
+        start={start}
         onClose={() => setAdding(false)}
         onSaved={(c) => { reload(); toast(`${names[c.kind]} added. Send a test to make sure it arrives.`, { tone: "success" }); }}
       />

@@ -1,5 +1,5 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
-import { Button, Field, Input, Select, Switch } from "@snowztech/ui";
+import { Button, DiscordLogo, Field, Input, MailIcon, Select, SlackLogo, Switch, WebhookIcon } from "@snowztech/ui";
 import { Dialog, Segmented } from "@snowztech/ui/client";
 import { api, useApi, type Channel, type ChannelKind, type Job, type Monitor } from "./api";
 import { intervals, schedules, withScheme } from "./format";
@@ -54,7 +54,15 @@ function FormDialog({ open, title, submit, onClose, onSubmit, children }: {
   );
 }
 
-const channelNames: Record<ChannelKind, string> = { email: "Email", discord: "Discord", slack: "Slack", webhook: "Webhook" };
+export const channelNames: Record<ChannelKind, string> = { email: "Email", discord: "Discord", slack: "Slack", webhook: "Webhook" };
+
+/** The channel's real logo, so a list of channels reads at a glance. */
+export function ChannelMark({ kind, size = 16 }: { kind: ChannelKind; size?: number }) {
+  if (kind === "discord") return <DiscordLogo size={size} />;
+  if (kind === "slack") return <SlackLogo size={size} />;
+  if (kind === "webhook") return <WebhookIcon size={size} />;
+  return <MailIcon size={size} />;
+}
 
 /** "Email · me@example.com", short enough for one line. */
 export function channelLabel(c: Channel) {
@@ -132,7 +140,11 @@ export function MonitorDialog({ open, monitor, onClose, onSaved }: {
           {!alertAll && (
             <div className="pb-choices">
               {channels.map((c) => (
-                <Switch key={c.id} label={channelLabel(c)} checked={picked.includes(c.id)} onChange={(e) => toggle(c.id, e.target.checked)} />
+                <label key={c.id} className="pb-choice">
+                  <ChannelMark kind={c.kind} />
+                  <span>{channelLabel(c)}</span>
+                  <Switch checked={picked.includes(c.id)} onChange={(e) => toggle(c.id, e.target.checked)} aria-label={channelLabel(c)} />
+                </label>
               ))}
               {picked.length === 0 && <p className="pb-warn-text">No channel picked, so nobody hears about this one.</p>}
             </div>
@@ -208,10 +220,10 @@ const kinds: { value: ChannelKind; label: string; field: string; placeholder: st
   { value: "webhook", label: "Webhook", field: "URL", placeholder: "https://example.com/hooks/pingbuddy", hint: "Gets a JSON POST on every alert." },
 ];
 
-export function ChannelDialog({ open, onClose, onSaved }: { open: boolean; onClose: () => void; onSaved: (c: Channel) => void }) {
-  const [kind, setKind] = useState<ChannelKind>("email");
+export function ChannelDialog({ open, start = "email", onClose, onSaved }: { open: boolean; start?: ChannelKind; onClose: () => void; onSaved: (c: Channel) => void }) {
+  const [kind, setKind] = useState<ChannelKind>(start);
   const [target, setTarget] = useState("");
-  useEffect(() => { if (open) setTarget(""); }, [open]);
+  useEffect(() => { if (open) { setTarget(""); setKind(start); } }, [open, start]);
   const k = kinds.find((x) => x.value === kind)!;
 
   return (
@@ -222,7 +234,7 @@ export function ChannelDialog({ open, onClose, onSaved }: { open: boolean; onClo
       submit="Add channel"
       onSubmit={async () => onSaved(await api<Channel>("POST", "/channels", { kind, target: target.trim() }))}
     >
-      <Segmented<ChannelKind> label="Channel type" options={kinds} value={kind} onChange={(v) => { setKind(v); setTarget(""); }} />
+      <Segmented<ChannelKind> label="Channel type" options={kinds.map((x) => ({ value: x.value, label: <span className="pb-kind"><ChannelMark kind={x.value} size={14} />{x.label}</span> }))} value={kind} onChange={(v) => { setKind(v); setTarget(""); }} />
       <Field label={k.field} htmlFor="c-target" hint={k.hint}>
         <Input
           id="c-target"
