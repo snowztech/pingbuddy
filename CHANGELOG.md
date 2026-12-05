@@ -6,6 +6,7 @@ Notable changes to PingBuddy. The format follows [Keep a Changelog](https://keep
 
 ### Added
 
+- Three ways to install: `compose.yaml` with an `.env.example`, `docker run`, or `install.sh` for a Linux server, which sets up a systemd service.
 - Forgot password? on the sign-in page: a one-time code by email, or from PingBuddy's log when email isn't set up. `pingbuddy reset-password` on the server works too.
 - A job that fails sends an alert to every channel, and another when it works again.
 - Email through Resend with just `RESEND_API_KEY` and `EMAIL_FROM`, or through any SMTP server.
