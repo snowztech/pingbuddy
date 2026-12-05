@@ -35,9 +35,22 @@ Prefer no Docker? Download the binary for your platform from [Releases](https://
 - **Status pages.** A public page for one or several services.
 - **API and config as code.** Manage everything from scripts, or declare it in a `pingbuddy.yaml`.
 
+## Configuration
+
+Everything has a default, so none of these are needed to start.
+
+| Variable | Default | What it does |
+| --- | --- | --- |
+| `PORT` | `8080` | Port the dashboard listens on. |
+| `DATA_DIR` | `data`, `/data` in Docker | Where `pingbuddy.db` lives. Back up this folder. |
+| `SMTP_HOST` | | SMTP server for email alerts. Leave it empty if you only use Discord, Slack or webhooks. |
+| `SMTP_PORT` | `587` | `587` for STARTTLS, `465` for TLS. |
+| `SMTP_USERNAME`, `SMTP_PASSWORD` | | SMTP login. |
+| `SMTP_FROM` | | Address alerts are sent from. |
+
 ## Build from source
 
-You need Go 1.24 or later.
+You need Go 1.26 or later.
 
 ```sh
 git clone https://github.com/snowztech/pingbuddy && cd pingbuddy
