@@ -67,6 +67,8 @@ func (s *Server) Handler() http.Handler {
 	auth("GET /api/me", s.me)
 	auth("PUT /api/me/password", s.changePassword)
 	auth("PUT /api/me/update-check", s.setUpdateCheck)
+	auth("POST /api/me/update-check", s.checkNow)
+	auth("GET /api/logs", s.logs)
 	auth("GET /api/email", s.getEmail)
 	auth("PUT /api/email", s.setEmail)
 
@@ -130,7 +132,7 @@ func writeError(w http.ResponseWriter, err error) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not found"})
 	default:
 		log.Printf("api: %v", err)
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "something went wrong, see the server logs"})
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "something went wrong, Settings → Logs says what"})
 	}
 }
 

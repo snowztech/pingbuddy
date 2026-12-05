@@ -6,6 +6,16 @@ Notable changes to PingBuddy. The format follows [Keep a Changelog](https://keep
 
 ### Added
 
+- Settings → Server → Logs shows PingBuddy's recent log lines in the dashboard, for every kind of install.
+- A Check now button next to "Check for updates", so you don't wait a day to see a new version.
+
+### Changed
+
+- Version, updates, HTTPS and logs moved from Account to a new Server section in Settings.
+- Alert lines in the log say why a check failed.
+
+### Added
+
 - When a monitor gets a 404 on a homepage, it looks for a health page like `/healthz` and offers to watch that instead.
 
 ### Fixed

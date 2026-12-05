@@ -1,6 +1,6 @@
-import { useState } from "react";
-import { ArrowUpRightIcon, BellIcon, Button, DatabaseIcon, IconButton, MailIcon, PlusIcon, Select, Switch, TrashIcon, UserIcon } from "@snowztech/ui";
-import { CopyButton, toast } from "@snowztech/ui/client";
+import { useEffect, useRef, useState } from "react";
+import { ArrowUpRightIcon, BellIcon, Button, DatabaseIcon, IconButton, MailIcon, PlusIcon, Select, Switch, TerminalIcon, TrashIcon, UserIcon } from "@snowztech/ui";
+import { CopyButton, Dialog, toast } from "@snowztech/ui/client";
 import { api, useApi, type Channel, type ChannelKind, type DataInfo, type EmailSetup, type Me } from "../api";
 import { bytes, count, dateTime } from "../format";
 import { ChannelDialog, ChannelMark, channelName, channelNames as names, EmailSetupDialog, PasswordDialog } from "../forms";
@@ -37,7 +37,8 @@ export function SettingsPage() {
         <AlertsSection />
         <EmailSection />
         <DataSection />
-        <AccountSection me={me} reload={reload} />
+        <ServerSection me={me} reload={reload} />
+        <AccountSection me={me} />
       </div>
     </>
   );
@@ -281,14 +282,87 @@ function UpdateNotice({ me }: { me: Me }) {
   );
 }
 
-function AccountSection({ me, reload }: { me?: Me; reload: () => void }) {
-  const [password, setPassword] = useState(false);
+function ServerSection({ me, reload }: { me?: Me; reload: () => void }) {
+  const [logs, setLogs] = useState(false);
+  const [checking, setChecking] = useState(false);
 
   async function setUpdateCheck(check: boolean) {
     await api("PUT", "/me/update-check", { check });
     reload();
     dispatchEvent(new Event("pingbuddy:me"));
   }
+
+  async function checkNow() {
+    setChecking(true);
+    try {
+      const fresh = await api<Me>("POST", "/me/update-check");
+      if (!fresh.update) toast(`You're on the latest version, ${fresh.version}.`, { tone: "success" });
+      reload();
+      dispatchEvent(new Event("pingbuddy:me"));
+    } catch (e) {
+      toast((e as Error).message, { tone: "danger" });
+    } finally {
+      setChecking(false);
+    }
+  }
+
+  return (
+    <Section icon={<TerminalIcon size={16} />} title="Server" text="This PingBuddy: its version, updates and logs.">
+      <div className="pb-card">
+        <Setting label="Version" hint={<span className="pb-links">
+          <a className="pb-link" href="https://github.com/snowztech/pingbuddy/releases" target="_blank" rel="noopener">Release notes <ArrowUpRightIcon size={12} /></a>
+          <a className="pb-link" href="https://github.com/snowztech/pingbuddy/issues/new" target="_blank" rel="noopener">Report a problem <ArrowUpRightIcon size={12} /></a>
+          <a className="pb-link" href="https://github.com/snowztech/pingbuddy" target="_blank" rel="noopener">GitHub <ArrowUpRightIcon size={12} /></a>
+        </span>}>
+          <span className="pb-setting-value pb-mono">{me?.version}</span>
+        </Setting>
+        <Setting label="Check for updates" hint="Asks GitHub once a day if a new version is out.">
+          <Button size="sm" variant="ghost" onClick={checkNow} disabled={checking}>{checking ? "Checking…" : "Check now"}</Button>
+          <Switch checked={me?.update_check ?? true} onChange={(e) => setUpdateCheck(e.target.checked)} aria-label="Check for updates" />
+        </Setting>
+        <Setting label="HTTPS" hint={me?.domain ? "PingBuddy gets and renews the certificates itself." : "From your proxy. Set DOMAIN to let PingBuddy do it."}>
+          <span className="pb-setting-value pb-mono">{me?.domain || "–"}</span>
+        </Setting>
+        <Setting label="Logs" hint="Alerts it sent, certificates and errors, since it started.">
+          <Button size="sm" onClick={() => setLogs(true)}>View</Button>
+        </Setting>
+      </div>
+      <LogsDialog open={logs} onClose={() => setLogs(false)} />
+    </Section>
+  );
+}
+
+function LogsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const [lines, setLines] = useState<string[]>();
+  const end = useRef<HTMLPreElement>(null);
+
+  async function load() {
+    setLines((await api<{ lines: string[] }>("GET", "/logs")).lines);
+  }
+  useEffect(() => { if (open) load(); }, [open]);
+  useEffect(() => { end.current?.scrollTo(0, end.current.scrollHeight); }, [lines]);
+
+  const text = (lines ?? []).join("\n");
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title="Logs"
+      className="pb-logs-dialog"
+      actions={<>
+        <CopyButton value={text} size={14} />
+        <Button onClick={load}>Refresh</Button>
+        <Button variant="primary" onClick={onClose}>Done</Button>
+      </>}
+    >
+      <p className="pb-muted">The last 500 lines, newest at the bottom.</p>
+      <pre ref={end} className="pb-logs">{lines === undefined ? "Loading…" : text || "Nothing yet."}</pre>
+    </Dialog>
+  );
+}
+
+function AccountSection({ me }: { me?: Me }) {
+  const [password, setPassword] = useState(false);
 
   async function signOut() {
     await api("POST", "/logout");
@@ -304,19 +378,6 @@ function AccountSection({ me, reload }: { me?: Me; reload: () => void }) {
         </Setting>
         <Setting label="Password" hint="Changing it signs out your other devices.">
           <Button size="sm" onClick={() => setPassword(true)}>Change</Button>
-        </Setting>
-        <Setting label="HTTPS" hint={me?.domain ? "PingBuddy gets and renews the certificates itself." : "From your proxy. Set DOMAIN to let PingBuddy do it."}>
-          <span className="pb-setting-value pb-mono">{me?.domain || "–"}</span>
-        </Setting>
-        <Setting label="Version" hint={<span className="pb-links">
-          <a className="pb-link" href="https://github.com/snowztech/pingbuddy/releases" target="_blank" rel="noopener">Release notes <ArrowUpRightIcon size={12} /></a>
-          <a className="pb-link" href="https://github.com/snowztech/pingbuddy/issues/new" target="_blank" rel="noopener">Report a problem <ArrowUpRightIcon size={12} /></a>
-          <a className="pb-link" href="https://github.com/snowztech/pingbuddy" target="_blank" rel="noopener">GitHub <ArrowUpRightIcon size={12} /></a>
-        </span>}>
-          <span className="pb-setting-value pb-mono">{me?.version}</span>
-        </Setting>
-        <Setting label="Check for updates" hint="Asks GitHub once a day if a new version is out.">
-          <Switch checked={me?.update_check ?? true} onChange={(e) => setUpdateCheck(e.target.checked)} aria-label="Check for updates" />
         </Setting>
       </div>
       <PasswordDialog open={password} onClose={() => setPassword(false)} />

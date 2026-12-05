@@ -522,3 +522,5 @@ a.pb-row:focus-visible, .pb-stretch:focus-visible { outline: none; box-shadow: i
 .pb-pair { display: grid; grid-template-columns: minmax(0, 1fr) 96px; gap: var(--sn-s-3); }
 .pb-hint { display: grid; justify-items: start; gap: var(--sn-s-2); margin-top: var(--sn-s-3); }
 .pb-hint p { margin: 0; }
+.pb-logs-dialog { width: min(920px, 100%); }
+.pb-logs { margin: var(--sn-s-3) 0 0; max-height: 60vh; overflow: auto; padding: var(--sn-s-3); border: 1px solid var(--sn-border); border-radius: var(--sn-radius-control); background: var(--sn-bg-elev-2); font: 12px/1.6 var(--sn-font-mono); white-space: pre-wrap; word-break: break-all; }
