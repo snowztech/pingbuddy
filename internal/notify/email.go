@@ -36,6 +36,9 @@ type Email struct {
 
 func (e Email) Send(ctx context.Context, a Alert) error {
 	body := a.Title() + "\r\n"
+	if a.Name != "" {
+		body += a.URL + "\r\n"
+	}
 	if a.Error != "" {
 		body += "\r\n" + a.Error + "\r\n"
 	}

@@ -1,6 +1,7 @@
 package store
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -213,10 +214,7 @@ func (s *Store) PublicStatusPage(ctx context.Context, slug, host string, now tim
 		if m.Paused {
 			status = "paused"
 		}
-		name := pm.Name
-		if name == "" {
-			name = publicName(m.URL)
-		}
+		name := cmp.Or(pm.Name, m.Name, publicName(m.URL))
 		page.Monitors = append(page.Monitors, StatusMonitor{Name: name, Status: status, Days: days})
 
 		incidents, err := s.incidents(ctx, m.ID, name, now.AddDate(0, 0, -IncidentDays))

@@ -95,3 +95,14 @@ func TestResendRefusal(t *testing.T) {
 		t.Fatalf("err = %v, want Resend's message", err)
 	}
 }
+
+func TestAlertTitleUsesTheName(t *testing.T) {
+	a := Alert{URL: "https://relay.farol.sh/healthz", Name: "Farol relay"}
+	if got := a.Title(); got != "Farol relay is down" {
+		t.Fatalf("got %q", got)
+	}
+	a.Name = ""
+	if got := a.Title(); got != "https://relay.farol.sh/healthz is down" {
+		t.Fatalf("got %q", got)
+	}
+}

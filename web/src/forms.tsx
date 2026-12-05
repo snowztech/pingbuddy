@@ -2,7 +2,7 @@ import { useEffect, useId, useState, type ReactNode } from "react";
 import { ArrowUpRightIcon, Button, DiscordLogo, Field, Input, MailIcon, Select, SlackLogo, Switch, Textarea, WebhookIcon } from "@snowztech/ui";
 import { Dialog, Segmented, toast } from "@snowztech/ui/client";
 import { api, statusPageURL, useApi, type Channel, type ChannelKind, type EmailSetup, type Job, type Monitor, type StatusPageConfig } from "./api";
-import { graces, intervals, schedules, withScheme } from "./format";
+import { graces, intervals, schedules, siteName, withScheme } from "./format";
 import { navigate } from "./router";
 
 /** A dialog around one form: Enter submits, the server's error shows inline, Cancel closes. */
@@ -86,6 +86,7 @@ export function MonitorDialog({ open, monitor, onClose, onSaved }: {
 }) {
   const { data: channels } = useApi<Channel[]>("/channels", 0);
   const [url, setUrl] = useState("");
+  const [name, setName] = useState("");
   const [every, setEvery] = useState(5);
   const [status, setStatus] = useState("");
   const [body, setBody] = useState("");
@@ -94,6 +95,7 @@ export function MonitorDialog({ open, monitor, onClose, onSaved }: {
   useEffect(() => {
     if (!open) return;
     setUrl(monitor?.url ?? "");
+    setName(monitor?.name ?? "");
     setEvery(monitor?.interval_minutes ?? 5);
     setStatus(monitor?.expect_status ? String(monitor.expect_status) : "");
     setBody(monitor?.expect_body ?? "");
@@ -112,6 +114,7 @@ export function MonitorDialog({ open, monitor, onClose, onSaved }: {
       onSubmit={async () => {
         const input = {
           url: withScheme(url),
+          name: name.trim(),
           interval_minutes: every,
           expect_status: Number(status) || 0,
           expect_body: body.trim(),
@@ -124,6 +127,9 @@ export function MonitorDialog({ open, monitor, onClose, onSaved }: {
     >
       <Field label="URL" htmlFor="m-url">
         <Input id="m-url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="example.com" inputMode="url" autoComplete="off" spellCheck={false} required />
+      </Field>
+      <Field label="Name" htmlFor="m-name" hint="Optional. Shown instead of the URL, in alerts too.">
+        <Input id="m-name" value={name} onChange={(e) => setName(e.target.value)} placeholder={url ? siteName(withScheme(url)) : "Website"} maxLength={80} autoComplete="off" />
       </Field>
 
       <Field label="Check every" htmlFor="m-every">

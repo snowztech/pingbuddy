@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { ActivityIcon, ArrowUpRightIcon, Button, CheckIcon, ChevronDownIcon, ChevronRightIcon, EyeIcon, Field, IconButton, Input, LayersIcon, CloudIcon, Select, Textarea, XIcon } from "@snowztech/ui";
 import { CopyButton, Menu, toast } from "@snowztech/ui/client";
 import { api, ApiError, statusPageURL, useApi, type Monitor, type StatusPageConfig } from "../api";
-import { siteName, withScheme } from "../format";
+import { monitorName, siteName, withScheme } from "../format";
 import { Link, navigate } from "../router";
 import { Confirm, Dots, Loading, LoadError, PageHeader, Section, SiteIcon } from "../ui";
 
@@ -207,7 +207,7 @@ export function StatusPageEditor({ id }: { id: string }) {
                   <div className="pb-service-name">
                     <Input
                       value={p.name}
-                      placeholder={siteName(m.url)}
+                      placeholder={monitorName(m)}
                       aria-label={`Name for ${siteName(m.url)}`}
                       maxLength={40}
                       onChange={(e) => setPicked((list) => list.map((x) => (x.monitor_id === p.monitor_id ? { ...x, name: e.target.value } : x)))}
@@ -227,7 +227,7 @@ export function StatusPageEditor({ id }: { id: string }) {
               <div className="pb-setting pb-service-add">
                 <Select aria-label="Add a service" value="" onChange={(e) => setPicked((list) => [...list, { monitor_id: Number(e.target.value), name: "" }])}>
                   <option value="" disabled>Add a monitor…</option>
-                  {rest.map((m) => <option key={m.id} value={m.id}>{siteName(m.url)}</option>)}
+                  {rest.map((m) => <option key={m.id} value={m.id}>{monitorName(m)}</option>)}
                 </Select>
               </div>
             )}

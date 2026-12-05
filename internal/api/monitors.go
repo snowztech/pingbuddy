@@ -8,12 +8,14 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/snowztech/pingbuddy/internal/store"
 )
 
 type monitorInput struct {
 	URL             string  `json:"url"`
+	Name            string  `json:"name"`
 	IntervalMinutes int     `json:"interval_minutes"` // 5 when left out
 	ExpectStatus    int     `json:"expect_status"`
 	ExpectBody      string  `json:"expect_body"`
@@ -33,11 +35,16 @@ func (in monitorInput) toMonitor() (store.Monitor, error) {
 	if in.IntervalMinutes < 1 || in.IntervalMinutes > 24*60 {
 		return store.Monitor{}, errBadInput("interval_minutes goes from 1 to 1440")
 	}
+	in.Name = strings.TrimSpace(in.Name)
+	if utf8.RuneCountInString(in.Name) > 80 {
+		return store.Monitor{}, errBadInput("keep the name under 80 characters")
+	}
 	if in.ExpectStatus != 0 && (in.ExpectStatus < 100 || in.ExpectStatus > 599) {
 		return store.Monitor{}, errBadInput("expect_status is an HTTP status like 200, or 0 for the default")
 	}
 	return store.Monitor{
 		URL:             u,
+		Name:            in.Name,
 		IntervalMinutes: in.IntervalMinutes,
 		ExpectStatus:    in.ExpectStatus,
 		ExpectBody:      in.ExpectBody,

@@ -7,6 +7,8 @@ Notable changes to PingBuddy. The format follows [Keep a Changelog](https://keep
 ### Added
 
 - A monitor's Status pages dialog links to each page it's on, so you can open it and see how it looks.
+- Monitors can have a name, like "API" or "Farol relay". It shows in the list, in alerts and as the default name on status pages. Leave it empty to keep showing the URL.
+- A status page with a logo uses it as its browser tab icon.
 
 ### Fixed
 
