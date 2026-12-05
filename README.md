@@ -55,7 +55,7 @@ It checks the download, installs the binary, and runs PingBuddy as a systemd ser
 
 Then open `http://your-server:8080` and create your account. It asks for a setup code, so nobody who finds the server first can claim it. The install script prints the code. With Docker, it's in `docker logs pingbuddy`.
 
-For your own domain with HTTPS, put PingBuddy behind the proxy you already run. With [Caddy](https://caddyserver.com), that's all of your `Caddyfile`:
+For your own domain with HTTPS, put PingBuddy behind the proxy you already run. A status page can have its own domain too, like `status.acme.com`: set it in the page's Domain section, which shows the DNS record to add and checks it works. With [Caddy](https://caddyserver.com), that's all of your `Caddyfile`:
 
 ```
 status.example.com {

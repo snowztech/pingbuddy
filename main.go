@@ -146,7 +146,7 @@ func run() error {
 	wg.Go(func() { runner.Run(ctx) })
 	wg.Go(func() { prune(ctx, db) })
 
-	srv := &http.Server{Addr: ":" + envOr("PORT", "8080"), Handler: routes(api.New(db, mail, version).Handler(), runner.Ping)}
+	srv := &http.Server{Addr: ":" + envOr("PORT", "8080"), Handler: routes(api.New(db, mail, version), runner.Ping)}
 	go func() {
 		<-ctx.Done()
 		shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -197,15 +197,23 @@ func envOr(key, fallback string) string {
 }
 
 // routes sends /api and /healthz to the API, heartbeat pings to ping, and
-// everything else to the dashboard.
-func routes(apiHandler http.Handler, ping http.HandlerFunc) http.Handler {
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /ping/{token}", ping)
-	mux.HandleFunc("POST /ping/{token}", ping)
-	mux.Handle("/api/", apiHandler)
-	mux.Handle("/healthz", apiHandler)
-	mux.Handle("/", web.Handler())
-	return mux
+// everything else to the dashboard. A status page's own domain only gets that
+// page and its data.
+func routes(srv *api.Server, ping http.HandlerFunc) http.Handler {
+	apiHandler := srv.Handler()
+	app := http.NewServeMux()
+	app.HandleFunc("GET /ping/{token}", ping)
+	app.HandleFunc("POST /ping/{token}", ping)
+	app.Handle("/api/", apiHandler)
+	app.Handle("/healthz", apiHandler)
+	app.Handle("/.well-known/pingbuddy", apiHandler)
+	app.Handle("/", web.Handler())
+
+	site := http.NewServeMux()
+	site.Handle("GET /api/status", apiHandler)
+	site.Handle("/.well-known/pingbuddy", apiHandler)
+	site.Handle("/", web.StatusSite())
+	return srv.StatusSite(site, app)
 }
 
 // prune deletes history older than the retention setting, now and every hour,

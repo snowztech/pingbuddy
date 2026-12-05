@@ -13,8 +13,13 @@ import { LoadError } from "./ui";
 
 type Session = { state: "loading" } | { state: "setup" } | { state: "signed-out" } | { state: "in"; email: string } | { state: "error"; error: ApiError };
 
+// Set by the server when the app is opened on a status page's own domain.
+const statusSite = !!document.querySelector('meta[name="pingbuddy-page"]');
+
 export function App() {
-  const m = usePath().match(/^\/status(?:\/([a-z0-9-]+))?\/?$/);
+  const path = usePath();
+  if (statusSite) return <StatusPage slug="" />;
+  const m = path.match(/^\/status(?:\/([a-z0-9-]+))?\/?$/);
   return m ? <StatusPage key={m[1]} slug={m[1] ?? ""} /> : <Dashboard />;
 }
 

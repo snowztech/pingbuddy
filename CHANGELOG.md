@@ -6,6 +6,7 @@ Notable changes to PingBuddy. The format follows [Keep a Changelog](https://keep
 
 ### Added
 
+- Status pages can live on their own domain, like status.acme.com. The page editor shows the DNS record and proxy line to add, and a Check domain button says what's left.
 - Heartbeats: a cron job or script pings its own URL each time it works, and PingBuddy alerts when a ping is late. Add one under Jobs with Wait for a ping.
 - Creating the first account asks for a setup code from PingBuddy's log, so nobody who finds a fresh install can claim it.
 - Paste several URLs into Watch at once to add them all.

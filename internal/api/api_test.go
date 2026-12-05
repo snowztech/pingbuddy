@@ -565,3 +565,52 @@ func TestHeartbeatKeepsItsToken(t *testing.T) {
 		t.Fatalf("bad kind: got %d, want 400", code)
 	}
 }
+
+func TestStatusPageDomain(t *testing.T) {
+	c, db := startServer(t)
+	c.do("POST", "/api/setup", setupBody(c.setupCode, "me@example.com", "correct horse"), nil)
+
+	var first, p store.StatusPageConfig
+	c.do("POST", "/api/status-pages", map[string]any{"title": "Main"}, &first)
+	if code := c.do("POST", "/api/status-pages", map[string]any{"title": "Acme", "domain": " https://Status.Acme.com/ "}, &p); code != 201 || p.Domain != "status.acme.com" {
+		t.Fatalf("create: got %d, domain %q, want status.acme.com", code, p.Domain)
+	}
+	if code := c.do("POST", "/api/status-pages", map[string]any{"title": "Copy", "domain": "status.acme.com"}, nil); code != 400 {
+		t.Fatalf("same domain twice: got %d, want 400", code)
+	}
+	if code := c.do("POST", "/api/status-pages", map[string]any{"title": "Bad", "domain": "acme"}, nil); code != 400 {
+		t.Fatalf("domain without a dot: got %d, want 400", code)
+	}
+
+	srv := New(db, notify.Mail{}, "test")
+	site := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("site")) })
+	app := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("app")) })
+	h := srv.StatusSite(site, app)
+	get := func(host, fwd string) string {
+		r := httptest.NewRequest("GET", "/", nil)
+		r.Host = host
+		if fwd != "" {
+			r.Header.Set("X-Forwarded-Host", fwd)
+		}
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w.Body.String()
+	}
+	if got := get("status.acme.com:443", ""); got != "site" {
+		t.Errorf("status domain: got %s, want site", got)
+	}
+	if got := get("localhost:8080", "Status.Acme.com"); got != "site" {
+		t.Errorf("forwarded status domain: got %s, want site", got)
+	}
+	if got := get("pingbuddy.example.com", ""); got != "app" {
+		t.Errorf("dashboard domain: got %s, want app", got)
+	}
+
+	page, err := db.PublicStatusPage(context.Background(), "", "status.acme.com", time.Now())
+	if err != nil || page.Title != "Acme" {
+		t.Fatalf("page for the domain: got %q, %v, want Acme", page.Title, err)
+	}
+	if page, _ := db.PublicStatusPage(context.Background(), "", "pingbuddy.example.com", time.Now()); page.Title != first.Title {
+		t.Fatalf("plain /status: got %q, want the first page", page.Title)
+	}
+}

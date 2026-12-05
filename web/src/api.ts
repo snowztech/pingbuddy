@@ -143,5 +143,6 @@ export interface StatusPageConfig {
   description: string;
   logo_url: string;
   site_url: string;
+  domain: string;
   monitors: { monitor_id: number; name: string }[];
 }

@@ -11,7 +11,10 @@ import (
 )
 
 // ErrTaken means another status page already uses that address.
-var ErrTaken = errors.New("taken")
+var (
+	ErrTaken       = errors.New("taken")
+	ErrDomainTaken = errors.New("domain taken")
+)
 
 // StatusPageConfig is a status page as you set it up in Settings.
 type StatusPageConfig struct {
@@ -21,6 +24,7 @@ type StatusPageConfig struct {
 	Description string        `json:"description"`
 	LogoURL     string        `json:"logo_url"`
 	SiteURL     string        `json:"site_url"`
+	Domain      string        `json:"domain"`   // its own domain, like status.acme.com, or empty
 	Monitors    []PageMonitor `json:"monitors"` // in the order they show
 }
 
@@ -31,7 +35,7 @@ type PageMonitor struct {
 
 func (s *Store) StatusPages(ctx context.Context) ([]StatusPageConfig, error) {
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT p.id, p.slug, p.title, p.description, p.logo_url, p.site_url, pm.monitor_id, pm.name
+		SELECT p.id, p.slug, p.title, p.description, p.logo_url, p.site_url, p.domain, pm.monitor_id, pm.name
 		FROM status_pages p LEFT JOIN status_page_monitors pm ON pm.page_id = p.id
 		ORDER BY p.id, pm.position`)
 	if err != nil {
@@ -44,7 +48,7 @@ func (s *Store) StatusPages(ctx context.Context) ([]StatusPageConfig, error) {
 		var p StatusPageConfig
 		var monitorID sql.NullInt64
 		var name sql.NullString
-		if err := rows.Scan(&p.ID, &p.Slug, &p.Title, &p.Description, &p.LogoURL, &p.SiteURL, &monitorID, &name); err != nil {
+		if err := rows.Scan(&p.ID, &p.Slug, &p.Title, &p.Description, &p.LogoURL, &p.SiteURL, &p.Domain, &monitorID, &name); err != nil {
 			return nil, err
 		}
 		if n := len(list); n == 0 || list[n-1].ID != p.ID {
@@ -65,8 +69,8 @@ func (s *Store) AddStatusPage(ctx context.Context, p StatusPageConfig) (int64, e
 		return 0, err
 	}
 	defer tx.Rollback()
-	res, err := tx.ExecContext(ctx, `INSERT INTO status_pages (slug, title, description, logo_url, site_url) VALUES (?, ?, ?, ?, ?)`,
-		p.Slug, p.Title, p.Description, p.LogoURL, p.SiteURL)
+	res, err := tx.ExecContext(ctx, `INSERT INTO status_pages (slug, title, description, logo_url, site_url, domain) VALUES (?, ?, ?, ?, ?, ?)`,
+		p.Slug, p.Title, p.Description, p.LogoURL, p.SiteURL, p.Domain)
 	if err != nil {
 		return 0, taken(err)
 	}
@@ -86,8 +90,8 @@ func (s *Store) UpdateStatusPage(ctx context.Context, p StatusPageConfig) error 
 		return err
 	}
 	defer tx.Rollback()
-	res, err := tx.ExecContext(ctx, `UPDATE status_pages SET slug = ?, title = ?, description = ?, logo_url = ?, site_url = ? WHERE id = ?`,
-		p.Slug, p.Title, p.Description, p.LogoURL, p.SiteURL, p.ID)
+	res, err := tx.ExecContext(ctx, `UPDATE status_pages SET slug = ?, title = ?, description = ?, logo_url = ?, site_url = ?, domain = ? WHERE id = ?`,
+		p.Slug, p.Title, p.Description, p.LogoURL, p.SiteURL, p.Domain, p.ID)
 	if err := oneRow(res, taken(err)); err != nil {
 		return err
 	}
@@ -118,10 +122,25 @@ func setPageMonitors(ctx context.Context, tx *sql.Tx, pageID int64, monitors []P
 }
 
 func taken(err error) error {
-	if err != nil && strings.Contains(err.Error(), "UNIQUE constraint failed: status_pages.slug") {
+	switch {
+	case err == nil:
+		return nil
+	case strings.Contains(err.Error(), "UNIQUE constraint failed: status_pages.slug"):
 		return ErrTaken
+	case strings.Contains(err.Error(), "UNIQUE constraint failed: status_pages.domain"):
+		return ErrDomainTaken
 	}
 	return err
+}
+
+// IsStatusDomain reports whether a host is a status page's own domain.
+func (s *Store) IsStatusDomain(ctx context.Context, host string) (bool, error) {
+	if host == "" {
+		return false, nil
+	}
+	var n int
+	err := s.db.QueryRowContext(ctx, `SELECT count(*) FROM status_pages WHERE domain = ?`, host).Scan(&n)
+	return n > 0, err
 }
 
 // StatusPage is what a visitor sees. It holds no monitor URLs, errors or ids.
@@ -150,18 +169,24 @@ type StatusMonitor struct {
 	Days   []Day  `json:"days"`   // the last 90 days
 }
 
-// PublicStatusPage finds a page by its address. An empty slug means the
-// first page, so a lone page can live at plain /status.
-func (s *Store) PublicStatusPage(ctx context.Context, slug string, now time.Time) (StatusPage, error) {
+// PublicStatusPage finds a page by its address. With no slug it's the page
+// whose domain is host, or else the first page, so a lone page can live at
+// plain /status.
+func (s *Store) PublicStatusPage(ctx context.Context, slug, host string, now time.Time) (StatusPage, error) {
 	pages, err := s.StatusPages(ctx)
 	if err != nil {
 		return StatusPage{}, err
 	}
 	var cfg *StatusPageConfig
 	for i := range pages {
-		if slug == "" || pages[i].Slug == slug {
+		if slug == "" && host != "" && pages[i].Domain == host {
 			cfg = &pages[i]
 			break
+		}
+	}
+	for i := range pages {
+		if cfg == nil && (slug == "" || pages[i].Slug == slug) {
+			cfg = &pages[i]
 		}
 	}
 	if cfg == nil {
