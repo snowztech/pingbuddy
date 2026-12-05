@@ -5,9 +5,11 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/snowztech/pingbuddy/internal/notify"
 	"github.com/snowztech/pingbuddy/internal/store"
 )
 
@@ -29,7 +31,7 @@ func TestRunRecordsSuccessAndFailure(t *testing.T) {
 		}
 	}))
 	defer site.Close()
-	r := New(nil, "test")
+	r := New(nil, nil, "test")
 
 	ok := r.run(context.Background(), store.Job{URL: site.URL + "/backup"})
 	if !ok.OK || ok.StatusCode != 200 || ok.Error != "" {
@@ -48,7 +50,7 @@ func TestRunPostsBody(t *testing.T) {
 		method, kind, body = r.Method, r.Header.Get("Content-Type"), string(b)
 	}))
 	defer site.Close()
-	r := New(nil, "test")
+	r := New(nil, nil, "test")
 
 	r.run(context.Background(), store.Job{URL: site.URL, Method: "POST", Body: `{"task":"digest"}`})
 	if method != "POST" || kind != "application/json" || body != `{"task":"digest"}` {
@@ -65,5 +67,33 @@ func TestRunPostsBody(t *testing.T) {
 	r.run(context.Background(), store.Job{URL: site.URL, Method: "POST", Body: "{}", Headers: "Authorization: Bearer s3cret\nContent-Type: application/vnd.api+json"})
 	if auth != "Bearer s3cret" || kind != "application/vnd.api+json" {
 		t.Fatalf("got %q %q, want the saved headers to win", auth, kind)
+	}
+}
+
+func TestAlertsOncePerFailingStreak(t *testing.T) {
+	db, err := store.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	status := http.StatusInternalServerError
+	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(status) }))
+	defer site.Close()
+	id, err := db.AddJob(context.Background(), store.Job{URL: site.URL, Method: "GET", Schedule: "* * * * *", Enabled: true, NextRun: time.Now()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	r := New(db, func(_ context.Context, a notify.Alert) { got = append(got, a.Title()) }, "test")
+	job := store.Job{ID: id, URL: site.URL}
+
+	r.runAndRecord(context.Background(), job) // first run fails: alert
+	r.runAndRecord(context.Background(), job) // still failing: quiet
+	status = http.StatusOK
+	r.runAndRecord(context.Background(), job) // works again: alert
+	r.runAndRecord(context.Background(), job) // still fine: quiet
+	want := []string{"Job " + site.URL + " failed", "Job " + site.URL + " works again"}
+	if strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Fatalf("alerts = %q, want %q", got, want)
 	}
 }
