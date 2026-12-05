@@ -18,6 +18,13 @@ PingBuddy watches your websites and APIs, runs your cron jobs, and tells you on 
 
 It runs as a single Go binary with the dashboard built in. Data lives in one SQLite file. No database to set up, no Node, no config file to start.
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/monitors-dark.png">
+    <img src="assets/screenshots/monitors-light.png" alt="The Monitors page: four sites with their status, last 24 hours of checks, uptime and response time">
+  </picture>
+</p>
+
 > [!NOTE]
 > PingBuddy is being rebuilt. It started as a hosted SaaS (a Next.js app and a Go monitor on MongoDB) and is moving to this repo as a self-hosted tool. It is not ready to install yet. [ROADMAP.md](ROADMAP.md) shows where it's at.
 
@@ -41,6 +48,27 @@ Prefer no Docker? Download the binary for your platform from [Releases](https://
 - **Alerts you can trust.** Down only after a few failed checks in a row, one alert per outage, a notice when it's back.
 - **Status pages.** A public page for one or several services.
 - **API and config as code.** Manage everything from scripts, or declare it in a `pingbuddy.yaml`.
+
+<table>
+  <tr>
+    <td width="50%">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/monitor-dark.png">
+    <img src="assets/screenshots/monitor-light.png" alt="One monitor: uptime over 24 hours, 7 and 30 days, a response time chart and 90 days of history">
+  </picture>
+    </td>
+    <td width="50%">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/status-page-dark.png">
+    <img src="assets/screenshots/status-page-light.png" alt="A public status page with a company logo, one service down, and 90 days of history for each service">
+  </picture>
+    </td>
+  </tr>
+  <tr>
+    <td align="center">Every check, with response times and 90 days of history.</td>
+    <td align="center">A public status page, with your logo, for your users.</td>
+  </tr>
+</table>
 
 ## Configuration
 
