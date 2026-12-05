@@ -4,6 +4,10 @@ Notable changes to PingBuddy. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Changed
+
+- The install script fits in on a server that already runs other apps. When a proxy holds ports 80 and 443, it sets PingBuddy up behind it and prints the line to add, with the Caddyfile lines when that proxy is Caddy. When 8080 is taken, it picks the next free port.
+
 ## [0.1.0] - 2026-12-05
 
 The first release of PingBuddy as a self-hosted tool: one binary with the dashboard built in, and one SQLite file for data.

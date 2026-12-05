@@ -74,14 +74,39 @@ if [ "$os" != linux ] || ! command -v systemctl >/dev/null || [ ! -d /run/system
   exit 0
 fi
 
+# user_of prints what listens on a TCP port, or nothing when it's free.
+user_of() {
+  if command -v ss >/dev/null; then
+    $sudo ss -Hltnp "sport = :$1" 2>/dev/null | sed -n 's/.*users:(("\([^"]*\)".*/\1/p' | head -n 1
+  else
+    rc=0
+    curl -s -o /dev/null --connect-timeout 1 "http://127.0.0.1:$1/" || rc=$?
+    [ "$rc" -eq 7 ] || echo "another program" # 7: nothing listens
+  fi
+}
+
+# Stopped so the ports it holds don't look taken. It restarts below.
+$sudo systemctl stop pingbuddy 2>/dev/null || true
+
+# A server running other apps usually has a proxy on 80 and 443 already.
+# PingBuddy can't share those ports, so it goes behind that proxy instead.
+proxy=""
+if [ -n "$domain" ]; then
+  proxy=$(user_of 443)
+  [ -n "$proxy" ] || proxy=$(user_of 80)
+  [ "$proxy" = docker-proxy ] && proxy="a Docker container"
+fi
+
 id pingbuddy >/dev/null 2>&1 || $sudo useradd --system --home-dir "$data_dir" --shell /usr/sbin/nologin pingbuddy
 $sudo install -d -o pingbuddy -g pingbuddy -m 750 "$data_dir"
 if [ ! -f "$env_file" ]; then
+  port=8080
+  while [ -n "$(user_of $port)" ] && [ $port -lt 8099 ]; do port=$((port + 1)); done
   $sudo install -d -m 755 "$(dirname "$env_file")"
   # Same settings as .env.example, plus the two the service needs.
   $sudo tee "$env_file" >/dev/null <<EOF
 # PingBuddy settings. Restart after a change: sudo systemctl restart pingbuddy
-PORT=8080
+PORT=$port
 DATA_DIR=$data_dir
 
 # Your domain, pointed at this server. PingBuddy then serves HTTPS on 443
@@ -103,10 +128,13 @@ EOF
   $sudo chown root:pingbuddy "$env_file"
   $sudo chmod 640 "$env_file"
 fi
-if [ -n "$domain" ]; then
+if [ -n "$domain" ] && [ -z "$proxy" ]; then
   # Drop any DOMAIN line, commented or not, and add the one asked for.
   $sudo sed -i '/^#\{0,1\} *DOMAIN=/d' "$env_file"
   printf 'DOMAIN=%s\n' "$domain" | $sudo tee -a "$env_file" >/dev/null
+fi
+if [ -n "$proxy" ]; then
+  $sudo sed -i 's/^DOMAIN=/# DOMAIN=/' "$env_file"
 fi
 
 $sudo tee /etc/systemd/system/pingbuddy.service >/dev/null <<EOF
@@ -134,13 +162,14 @@ EOF
 $sudo systemctl daemon-reload
 $sudo systemctl enable pingbuddy >/dev/null 2>&1
 started=$(date '+%Y-%m-%d %H:%M:%S')
-$sudo systemctl restart pingbuddy
+$sudo systemctl reset-failed pingbuddy 2>/dev/null || true
+$sudo systemctl restart pingbuddy || true
 
 port=$($sudo sed -n 's/^PORT=//p' "$env_file")
-domain=$($sudo sed -n 's/^DOMAIN=//p' "$env_file" | tail -n 1)
+[ -n "$proxy" ] || domain=$($sudo sed -n 's/^DOMAIN=//p' "$env_file" | tail -n 1)
 host=$(hostname -I 2>/dev/null | awk '{print $1}')
 address=http://${host:-your-server}:${port:-8080}
-[ -n "$domain" ] && address=https://$domain
+[ -n "$domain" ] && [ -z "$proxy" ] && address=https://$domain
 # A fresh install logs a setup code, needed to create the first account. Each
 # start makes a new one, so only read what this start logged.
 code=""
@@ -164,7 +193,21 @@ else
 fi
 say "  Settings: $env_file"
 say "  Logs:     journalctl -u pingbuddy"
-if [ -z "$domain" ]; then
+if [ -n "$proxy" ]; then
+  say ""
+  say "$domain needs one more step. Ports 80 and 443 are already used by"
+  say "$proxy, likely the proxy for your other apps. Let it serve PingBuddy too."
+  if [ "$proxy" = caddy ]; then
+    say "Add this to your Caddyfile, then run: sudo systemctl reload caddy"
+    say ""
+    say "  $domain {"
+    say "    reverse_proxy localhost:${port:-8080}"
+    say "  }"
+  else
+    say "In it, send $domain to localhost:${port:-8080}. How:"
+    say "  https://github.com/$repo#behind-a-proxy-you-already-run"
+  fi
+elif [ -z "$domain" ]; then
   say ""
   say "Got a domain? Point it at this server, then run the installer again with it, for HTTPS:"
   say "  curl -fsSL https://raw.githubusercontent.com/$repo/main/install.sh | DOMAIN=pingbuddy.example.com sh"
