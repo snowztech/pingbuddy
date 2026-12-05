@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log"
 	"net/http"
@@ -36,28 +37,48 @@ func (s *Server) checkRelease(ctx context.Context) {
 	if on, err := s.store.UpdateCheck(ctx); err != nil || !on {
 		return
 	}
+	if err := s.fetchRelease(ctx); err != nil {
+		log.Printf("update check: %v", err)
+	}
+}
+
+func (s *Server) fetchRelease(ctx context.Context) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, releasesURL, nil)
 	if err != nil {
-		return
+		return err
 	}
 	req.Header.Set("Accept", "application/vnd.github+json")
 	resp, err := releaseClient.Do(req)
 	if err != nil {
-		log.Printf("update check: %v", err)
-		return
+		return err
 	}
 	defer resp.Body.Close()
 	var release struct {
 		Tag string `json:"tag_name"`
 	}
 	if resp.StatusCode == http.StatusNotFound {
-		return // no release yet
+		return nil // no release yet
 	}
 	if resp.StatusCode != http.StatusOK || json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&release) != nil {
-		log.Printf("update check: GitHub answered %d", resp.StatusCode)
-		return
+		return fmt.Errorf("GitHub answered %d", resp.StatusCode)
 	}
 	s.latest.Store(release.Tag)
+	return nil
+}
+
+// checkNow asks GitHub right away, whether or not the daily check is on, and
+// answers like /api/me so the dashboard shows the notice when there's one.
+func (s *Server) checkNow(w http.ResponseWriter, r *http.Request) {
+	if _, ok := semver(s.version); !ok {
+		writeError(w, errBadInput("this PingBuddy was built from source, so it has no release to compare with"))
+		return
+	}
+	if err := s.fetchRelease(r.Context()); err != nil {
+		log.Printf("update check: %v", err)
+		writeError(w, errBadInput("couldn't reach GitHub, try again in a minute"))
+		return
+	}
+	s.me(w, r)
 }
 
 // update is the newer version to tell about, or empty.

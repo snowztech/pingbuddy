@@ -79,7 +79,7 @@ func (s *Server) probe(ctx context.Context, domain string) domainCheck {
 		case got == s.instance+" status" && scheme == "https":
 			return domainCheck{OK: true, Message: "All set. Visitors see this page at https://" + domain + "."}
 		case got == s.instance+" status" && s.Domain != "":
-			return domainCheck{Message: "It works over http, but HTTPS failed. See PingBuddy's log for why the certificate didn't come."}
+			return domainCheck{Message: "It works over http, but HTTPS failed. Settings → Logs says why the certificate didn't come."}
 		case got == s.instance+" status":
 			return domainCheck{Message: "It works, but only over http. Turn on HTTPS for " + domain + " in your proxy."}
 		case got == s.instance+" dashboard":
@@ -89,7 +89,7 @@ func (s *Server) probe(ctx context.Context, domain string) domainCheck {
 		}
 	}
 	if lastErr != nil && s.Domain != "" {
-		return domainCheck{Message: domain + " doesn't reach PingBuddy yet: " + reason.Of(lastErr) + ". Check the DNS record points here. PingBuddy's log says more if the certificate failed."}
+		return domainCheck{Message: domain + " doesn't reach PingBuddy yet: " + reason.Of(lastErr) + ". Check the DNS record points here. Settings → Logs says more if the certificate failed."}
 	}
 	if lastErr != nil {
 		return domainCheck{Message: domain + " doesn't reach PingBuddy yet: " + reason.Of(lastErr) + ". Check the DNS record points here, and add the domain to your proxy."}

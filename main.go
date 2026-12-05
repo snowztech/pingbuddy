@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"net"
 	"net/http"
@@ -120,6 +121,7 @@ func resetPassword() error {
 func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	log.SetOutput(io.MultiWriter(os.Stderr, api.Logs))
 
 	dataDir := envOr("DATA_DIR", "data")
 	if err := os.MkdirAll(dataDir, 0o750); err != nil {
@@ -209,7 +211,11 @@ func run() error {
 // job. One failing channel doesn't stop the others.
 func alerter(db *store.Store, mail func(context.Context) notify.Mail) func(context.Context, notify.Alert) {
 	return func(ctx context.Context, a notify.Alert) {
-		log.Printf("alert: %s", a.Title())
+		if a.Error != "" {
+			log.Printf("alert: %s: %s", a.Title(), a.Error)
+		} else {
+			log.Printf("alert: %s", a.Title())
+		}
 		channels, err := db.AlertChannels(ctx, a.MonitorID)
 		if a.Job {
 			channels, err = db.Channels(ctx)
