@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="assets/logo.svg" width="128" alt="Buddy, the PingBuddy mascot: a small white creature with an antenna sending green pings">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
+    <img src="assets/logo-light.svg" width="96" alt="PingBuddy logo: a ring, dashed on one side and solid on the other, around an arrow pointing up">
+  </picture>
 </p>
 
 <h1 align="center">PingBuddy</h1>
