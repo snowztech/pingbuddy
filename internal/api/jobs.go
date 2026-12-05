@@ -9,8 +9,16 @@ import (
 	"github.com/snowztech/pingbuddy/internal/store"
 )
 
+const (
+	maxJobBody    = 64 << 10
+	maxJobHeaders = 8 << 10
+)
+
 type jobInput struct {
 	URL      string `json:"url"`
+	Method   string `json:"method"` // GET when left out
+	Body     string `json:"body"`
+	Headers  string `json:"headers"`
 	Schedule string `json:"schedule"`
 	Enabled  *bool  `json:"enabled"` // true when left out
 }
@@ -25,7 +33,24 @@ func (in jobInput) toJob(now time.Time) (store.Job, error) {
 	if err != nil {
 		return store.Job{}, errBadInput(`schedule needs five cron fields, like "*/5 * * * *"`)
 	}
-	return store.Job{URL: u, Schedule: schedule, Enabled: in.Enabled == nil || *in.Enabled, NextRun: next}, nil
+	method := strings.ToUpper(strings.TrimSpace(in.Method))
+	switch method {
+	case "", http.MethodGet:
+		method, in.Body = http.MethodGet, ""
+	case http.MethodPost:
+		if len(in.Body) > maxJobBody {
+			return store.Job{}, errBadInput("keep the body under 64 KB")
+		}
+	default:
+		return store.Job{}, errBadInput("method is GET or POST")
+	}
+	if len(in.Headers) > maxJobHeaders {
+		return store.Job{}, errBadInput("keep the headers under 8 KB")
+	}
+	if _, err := jobs.Headers(in.Headers); err != nil {
+		return store.Job{}, errBadInput("write each header on its own line, like Authorization: Bearer …")
+	}
+	return store.Job{URL: u, Method: method, Body: in.Body, Headers: strings.TrimSpace(in.Headers), Schedule: schedule, Enabled: in.Enabled == nil || *in.Enabled, NextRun: next}, nil
 }
 
 func (s *Server) listJobs(w http.ResponseWriter, r *http.Request) {

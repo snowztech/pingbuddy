@@ -47,6 +47,9 @@ export interface JobRun {
 export interface Job {
   id: number;
   url: string;
+  method: "GET" | "POST";
+  body: string;
+  headers: string;
   schedule: string;
   enabled: boolean;
   next_run: string;

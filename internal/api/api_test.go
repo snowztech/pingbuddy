@@ -212,6 +212,26 @@ func TestJobs(t *testing.T) {
 		t.Fatalf("updated %+v, want disabled every 5 minutes", j)
 	}
 	var runs []store.JobRun
+	if code := c.do("POST", "/api/jobs", map[string]any{"url": "https://example.com/cron", "schedule": "0 3 * * *", "method": "DELETE"}, nil); code != 400 {
+		t.Fatalf("a DELETE job: got %d, want 400", code)
+	}
+	var post store.Job
+	if code := c.do("POST", "/api/jobs", map[string]any{"url": "https://example.com/cron", "schedule": "0 3 * * *", "method": "post", "body": `{"a":1}`}, &post); code != 201 || post.Method != "POST" || post.Body != `{"a":1}` {
+		t.Fatalf("a POST job: got %d and %+v, want 201 with its method and body", code, post)
+	}
+	if code := c.do("POST", "/api/jobs", map[string]any{"url": "https://example.com/cron", "schedule": "0 3 * * *", "headers": "Bearer abc"}, nil); code != 400 {
+		t.Fatalf("a header with no name: got %d, want 400", code)
+	}
+	var authed store.Job
+	c.do("POST", "/api/jobs", map[string]any{"url": "https://example.com/cron", "schedule": "0 3 * * *", "headers": "\n Authorization: Bearer abc \n"}, &authed)
+	if authed.Headers != "Authorization: Bearer abc" {
+		t.Fatalf("headers: got %q, want them trimmed", authed.Headers)
+	}
+	var get store.Job
+	c.do("POST", "/api/jobs", map[string]any{"url": "https://example.com/cron", "schedule": "0 3 * * *", "body": "dropped"}, &get)
+	if get.Method != "GET" || get.Body != "" {
+		t.Fatalf("a job with no method: got %q with body %q, want GET with no body", get.Method, get.Body)
+	}
 	if code := c.do("GET", "/api/jobs/1/runs", nil, &runs); code != 200 || len(runs) != 0 {
 		t.Fatalf("runs: got %d %v, want an empty list", code, runs)
 	}

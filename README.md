@@ -44,7 +44,7 @@ Prefer no Docker? Download the binary for your platform from [Releases](https://
 
 - **Uptime checks.** HTTP(S) with an expected status and text. TCP ports and SSL expiry are coming soon.
 - **Heartbeats** *(coming soon)*. Your backup script calls a URL when it finishes. No call in time, you get an alert.
-- **Scheduled jobs.** Call a URL on a schedule with a GET and keep the run history. POST with a body is coming soon.
+- **Scheduled jobs.** Call a URL on a schedule, as a GET or a POST with a body and headers like `Authorization`, and keep the run history.
 - **Alerts you can trust.** Down only after a few failed tries in a row, one alert per outage, a notice when it's back. Telegram and ntfy are coming soon.
 - **Status pages.** A public page for one or several services.
 - **API and config as code** *(coming soon)*. Manage everything from scripts, or declare it in a `pingbuddy.yaml`.
