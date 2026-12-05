@@ -4,6 +4,15 @@ Notable changes to PingBuddy. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Added
+
+- When a monitor gets a 404 on a homepage, it looks for a health page like `/healthz` and offers to watch that instead.
+
+### Fixed
+
+- Site icons come from the icon a site declares in its HTML, or from its parent domain, so far fewer monitors show a letter.
+- The response chart shows the first check as a dot instead of nothing.
+
 ## [0.1.1] - 2026-12-05
 
 ### Added

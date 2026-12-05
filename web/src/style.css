@@ -520,3 +520,5 @@ a.pb-row:focus-visible, .pb-stretch:focus-visible { outline: none; box-shadow: i
 .pb-subform-head b { font-weight: 500; }
 .pb-subform-head span { color: var(--sn-fg-muted); font-size: var(--sn-text-sm); }
 .pb-pair { display: grid; grid-template-columns: minmax(0, 1fr) 96px; gap: var(--sn-s-3); }
+.pb-hint { display: grid; justify-items: start; gap: var(--sn-s-2); margin-top: var(--sn-s-3); }
+.pb-hint p { margin: 0; }

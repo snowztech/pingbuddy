@@ -619,3 +619,23 @@ func TestStatusPageDomain(t *testing.T) {
 		t.Fatalf("plain /status: got %q, want the first page", page.Title)
 	}
 }
+
+func TestFirstHealthy(t *testing.T) {
+	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/health", "/status":
+			w.Write([]byte("ok"))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer site.Close()
+	if got := firstHealthy(t.Context(), site.URL); got != site.URL+"/health" {
+		t.Fatalf("got %q, want the first healthy path in order, /health", got)
+	}
+	bare := httptest.NewServer(http.NotFoundHandler())
+	defer bare.Close()
+	if got := firstHealthy(t.Context(), bare.URL); got != "" {
+		t.Fatalf("no health page: got %q", got)
+	}
+}

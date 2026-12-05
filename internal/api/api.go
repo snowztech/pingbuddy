@@ -77,6 +77,8 @@ func (s *Server) Handler() http.Handler {
 	auth("DELETE /api/monitors/{id}", s.deleteMonitor)
 	auth("GET /api/monitors/{id}/checks", s.listChecks)
 	auth("GET /api/monitors/{id}/days", s.listDays)
+	auth("GET /api/monitors/{id}/health-path", s.healthPath)
+	auth("GET /api/icons/{host}", s.siteIcon)
 
 	auth("GET /api/jobs", s.listJobs)
 	auth("POST /api/jobs", s.createJob)

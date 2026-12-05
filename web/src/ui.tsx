@@ -18,16 +18,16 @@ export function PageHeader({ title, children, action }: { title: ReactNode; chil
 /** The site's own favicon, straight from the site, or its first letter when it has none. */
 export function SiteIcon({ url, size = 20 }: { url: string; size?: number }) {
   const [failed, setFailed] = useState(false);
-  let origin = "";
+  let host = "";
   let letter = "?";
   try {
     const u = new URL(url);
-    origin = u.origin;
+    host = u.hostname;
     letter = u.hostname.replace(/^www\./, "").charAt(0).toUpperCase();
   } catch {}
   return (
     <span className="pb-site-icon" style={{ width: size, height: size, fontSize: size * 0.55 }} aria-hidden="true">
-      {failed || !origin ? letter : <img src={`${origin}/favicon.ico`} alt="" onError={() => setFailed(true)} />}
+      {failed || !host ? letter : <img src={`/api/icons/${host}`} alt="" onError={() => setFailed(true)} />}
     </span>
   );
 }

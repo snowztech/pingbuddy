@@ -1,10 +1,12 @@
 package api
 
 import (
+	"context"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/snowztech/pingbuddy/internal/store"
@@ -189,4 +191,59 @@ func checkURL(raw string) (string, error) {
 		return "", errBadInput("only http:// and https:// URLs can be checked")
 	}
 	return raw, nil
+}
+
+// healthPaths are where apps without a homepage, like an API or a relay,
+// usually say they're fine.
+var healthPaths = []string{"/healthz", "/health", "/api/health", "/status", "/ping"}
+
+var healthClient = &http.Client{Timeout: 5 * time.Second}
+
+// healthPath looks for a health page when a monitor's homepage answers 404,
+// so the dashboard can offer to watch that instead. It answers an empty url
+// when there's none, or when the monitor isn't on a homepage.
+func (s *Server) healthPath(w http.ResponseWriter, r *http.Request) {
+	id, err := pathID(r)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	m, err := s.store.GetMonitor(r.Context(), id, time.Now())
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	found := ""
+	if u, err := url.Parse(m.URL); err == nil && (u.Path == "" || u.Path == "/") && u.RawQuery == "" {
+		found = firstHealthy(r.Context(), u.Scheme+"://"+u.Host)
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"url": found})
+}
+
+// firstHealthy tries every path at once and returns the first in the list
+// that answers 2xx, so a slow miss doesn't hold up the answer much.
+func firstHealthy(ctx context.Context, base string) string {
+	ok := make([]bool, len(healthPaths))
+	var wg sync.WaitGroup
+	for i, p := range healthPaths {
+		wg.Go(func() {
+			req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+p, nil)
+			if err != nil {
+				return
+			}
+			resp, err := healthClient.Do(req)
+			if err != nil {
+				return
+			}
+			resp.Body.Close()
+			ok[i] = resp.StatusCode >= 200 && resp.StatusCode < 300
+		})
+	}
+	wg.Wait()
+	for i, p := range healthPaths {
+		if ok[i] {
+			return base + p
+		}
+	}
+	return ""
 }
