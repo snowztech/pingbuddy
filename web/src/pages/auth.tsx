@@ -38,7 +38,7 @@ export function AuthPage({ setup, onDone }: { setup: boolean; onDone: (email: st
         const me = await api<{ email: string }>("POST", "/password-reset/confirm", { code, password });
         onDone(me.email);
       } else {
-        await api("POST", setup ? "/setup" : "/login", { email, password });
+        await api("POST", setup ? "/setup" : "/login", setup ? { email, password, code } : { email, password });
         onDone(email.trim().toLowerCase());
       }
     } catch (err) {
@@ -58,13 +58,18 @@ export function AuthPage({ setup, onDone }: { setup: boolean; onDone: (email: st
         <img src="/logo-light.svg" alt="" className="pb-auth-logo pb-only-light" />
         <h1>{title}</h1>
         <p className="pb-muted">{text}</p>
+        {setup && (
+          <Field label="Setup code" htmlFor="code" hint="PingBuddy wrote it to its log when it started.">
+            <Input id="code" className="pb-mono" value={code} onChange={(e) => setCode(e.target.value)} placeholder="ABCDE-FGHIJ" autoComplete="off" spellCheck={false} required autoFocus />
+          </Field>
+        )}
         {step === "code" ? (
           <Field label="Code" htmlFor="code">
             <Input id="code" className="pb-mono" value={code} onChange={(e) => setCode(e.target.value)} placeholder="ABCDE-FGHIJ" autoComplete="one-time-code" spellCheck={false} required autoFocus />
           </Field>
         ) : (
           <Field label="Email" htmlFor="email">
-            <Input id="email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus />
+            <Input id="email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus={!setup} />
           </Field>
         )}
         {step !== "forgot" && (

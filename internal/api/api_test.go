@@ -22,9 +22,14 @@ import (
 )
 
 type client struct {
-	t    *testing.T
-	base string
-	http *http.Client
+	t         *testing.T
+	base      string
+	http      *http.Client
+	setupCode string
+}
+
+func setupBody(code, email, password string) map[string]string {
+	return map[string]string{"code": code, "email": email, "password": password}
 }
 
 // do sends a request and decodes the JSON answer into out, when out isn't nil.
@@ -62,9 +67,12 @@ func startServer(t *testing.T) (client, *store.Store) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	srv := httptest.NewServer(New(db, notify.Mail{}, "test").Handler())
+	api := New(db, notify.Mail{}, "test")
+	srv := httptest.NewServer(api.Handler())
 	t.Cleanup(srv.Close)
-	return newClient(t, srv.URL), db
+	c := newClient(t, srv.URL)
+	c.setupCode = api.setupCode
+	return c, db
 }
 
 func TestFirstRunSetupHappensOnce(t *testing.T) {
@@ -75,10 +83,13 @@ func TestFirstRunSetupHappensOnce(t *testing.T) {
 	if !setup["needed"] {
 		t.Fatal("a new install needs setup")
 	}
-	if code := c.do("POST", "/api/setup", credentials{"Me@Example.com ", "short"}, nil); code != 400 {
+	if code := c.do("POST", "/api/setup", setupBody("WRONG-CODE0", "Me@Example.com ", "correct horse"), nil); code != 403 {
+		t.Fatalf("wrong setup code: got %d, want 403", code)
+	}
+	if code := c.do("POST", "/api/setup", setupBody(c.setupCode, "Me@Example.com ", "short"), nil); code != 400 {
 		t.Fatalf("short password: got %d, want 400", code)
 	}
-	if code := c.do("POST", "/api/setup", credentials{"Me@Example.com ", "correct horse"}, nil); code != 200 {
+	if code := c.do("POST", "/api/setup", setupBody(c.setupCode, "Me@Example.com ", "correct horse"), nil); code != 200 {
 		t.Fatalf("setup: got %d, want 200", code)
 	}
 	var me map[string]string
@@ -87,7 +98,7 @@ func TestFirstRunSetupHappensOnce(t *testing.T) {
 	}
 
 	stranger := newClient(t, c.base)
-	if code := stranger.do("POST", "/api/setup", credentials{"evil@example.com", "taking over"}, nil); code != 409 {
+	if code := stranger.do("POST", "/api/setup", setupBody(c.setupCode, "evil@example.com", "taking over"), nil); code != 409 {
 		t.Fatalf("second setup: got %d, want 409", code)
 	}
 	c.do("GET", "/api/setup", nil, &setup)
@@ -98,7 +109,7 @@ func TestFirstRunSetupHappensOnce(t *testing.T) {
 
 func TestLoginAndLogout(t *testing.T) {
 	c, _ := startServer(t)
-	c.do("POST", "/api/setup", credentials{"me@example.com", "correct horse"}, nil)
+	c.do("POST", "/api/setup", setupBody(c.setupCode, "me@example.com", "correct horse"), nil)
 
 	other := newClient(t, c.base)
 	if code := other.do("GET", "/api/monitors", nil, nil); code != 401 {
@@ -124,7 +135,7 @@ func TestLoginAndLogout(t *testing.T) {
 
 func TestCrossSiteRequestsAreRefused(t *testing.T) {
 	c, _ := startServer(t)
-	c.do("POST", "/api/setup", credentials{"me@example.com", "correct horse"}, nil)
+	c.do("POST", "/api/setup", setupBody(c.setupCode, "me@example.com", "correct horse"), nil)
 
 	req, _ := http.NewRequest("POST", c.base+"/api/monitors", bytes.NewReader([]byte(`{"url":"https://example.com"}`)))
 	req.Header.Set("Sec-Fetch-Site", "cross-site")
@@ -140,7 +151,7 @@ func TestCrossSiteRequestsAreRefused(t *testing.T) {
 
 func TestMonitors(t *testing.T) {
 	c, db := startServer(t)
-	c.do("POST", "/api/setup", credentials{"me@example.com", "correct horse"}, nil)
+	c.do("POST", "/api/setup", setupBody(c.setupCode, "me@example.com", "correct horse"), nil)
 
 	if code := c.do("POST", "/api/monitors", map[string]any{"url": "example.com"}, nil); code != 400 {
 		t.Fatalf("url without scheme: got %d, want 400", code)
@@ -198,7 +209,7 @@ func TestMonitors(t *testing.T) {
 
 func TestJobs(t *testing.T) {
 	c, _ := startServer(t)
-	c.do("POST", "/api/setup", credentials{"me@example.com", "correct horse"}, nil)
+	c.do("POST", "/api/setup", setupBody(c.setupCode, "me@example.com", "correct horse"), nil)
 
 	if code := c.do("POST", "/api/jobs", map[string]any{"url": "https://example.com/cron", "schedule": "every hour"}, nil); code != 400 {
 		t.Fatalf("bad schedule: got %d, want 400", code)
@@ -246,7 +257,7 @@ func TestJobs(t *testing.T) {
 
 func TestChannels(t *testing.T) {
 	c, _ := startServer(t)
-	c.do("POST", "/api/setup", credentials{"me@example.com", "correct horse"}, nil)
+	c.do("POST", "/api/setup", setupBody(c.setupCode, "me@example.com", "correct horse"), nil)
 
 	var got map[string]any
 	hook := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -302,7 +313,7 @@ func TestData(t *testing.T) {
 	if code := c.do("GET", "/api/data/backup", nil, nil); code != 401 {
 		t.Fatalf("backup signed out: got %d, want 401", code)
 	}
-	c.do("POST", "/api/setup", credentials{"me@example.com", "correct horse"}, nil)
+	c.do("POST", "/api/setup", setupBody(c.setupCode, "me@example.com", "correct horse"), nil)
 
 	var info struct {
 		RetentionDays int    `json:"retention_days"`
@@ -343,7 +354,7 @@ func TestData(t *testing.T) {
 
 func TestStatusPages(t *testing.T) {
 	c, db := startServer(t)
-	c.do("POST", "/api/setup", credentials{"me@example.com", "correct horse"}, nil)
+	c.do("POST", "/api/setup", setupBody(c.setupCode, "me@example.com", "correct horse"), nil)
 	ctx := context.Background()
 	api, _ := db.AddMonitor(ctx, store.Monitor{URL: "https://api.example.com/health?token=secret", IntervalMinutes: 5, AlertAll: true})
 	site, _ := db.AddMonitor(ctx, store.Monitor{URL: "https://www.example.com", IntervalMinutes: 5, AlertAll: true})
@@ -421,7 +432,7 @@ func TestStatusPages(t *testing.T) {
 
 func TestChangePassword(t *testing.T) {
 	c, _ := startServer(t)
-	c.do("POST", "/api/setup", credentials{"me@example.com", "correct horse"}, nil)
+	c.do("POST", "/api/setup", setupBody(c.setupCode, "me@example.com", "correct horse"), nil)
 	other := newClient(t, c.base)
 	other.do("POST", "/api/login", credentials{"me@example.com", "correct horse"}, nil)
 
@@ -454,7 +465,7 @@ func TestResetPassword(t *testing.T) {
 	if _, _, err := ResetPassword(context.Background(), db); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("before setup: err = %v, want ErrNotFound", err)
 	}
-	c.do("POST", "/api/setup", credentials{"me@example.com", "correct horse"}, nil)
+	c.do("POST", "/api/setup", setupBody(c.setupCode, "me@example.com", "correct horse"), nil)
 
 	email, password, err := ResetPassword(context.Background(), db)
 	if err != nil || email != "me@example.com" || len(password) < 20 {
@@ -473,7 +484,7 @@ func TestResetPassword(t *testing.T) {
 
 func TestResetPasswordFromTheSignInPage(t *testing.T) {
 	c, _ := startServer(t)
-	c.do("POST", "/api/setup", credentials{"me@example.com", "correct horse"}, nil)
+	c.do("POST", "/api/setup", setupBody(c.setupCode, "me@example.com", "correct horse"), nil)
 	var logs bytes.Buffer
 	log.SetOutput(&logs)
 	t.Cleanup(func() { log.SetOutput(os.Stderr) })
@@ -514,5 +525,21 @@ func TestHealthzReadsTheDatabase(t *testing.T) {
 	db.Close()
 	if code := c.do("GET", "/healthz", nil, nil); code != 503 {
 		t.Fatalf("database closed: got %d, want 503", code)
+	}
+}
+
+func TestCheckURL(t *testing.T) {
+	for raw, ok := range map[string]bool{
+		"https://example.com":      true,
+		" http://localhost:3000 ":  true,
+		"https://ftp://nope":       false,
+		"ftp://example.com":        false,
+		"https://":                 false,
+		"https://exa mple.com":     false,
+		"https://example.com:8443": true,
+	} {
+		if _, err := checkURL(raw); (err == nil) != ok {
+			t.Errorf("checkURL(%q): err = %v, want ok = %v", raw, err, ok)
+		}
 	}
 }

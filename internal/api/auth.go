@@ -42,9 +42,16 @@ func (s *Server) setupNeeded(w http.ResponseWriter, r *http.Request) {
 
 // setup creates the admin account on first launch and signs it in.
 func (s *Server) setup(w http.ResponseWriter, r *http.Request) {
-	var c credentials
+	var c struct {
+		credentials
+		Code string `json:"code"`
+	}
 	if err := readJSON(w, r, &c); err != nil {
 		writeError(w, err)
+		return
+	}
+	if s.setupCode == "" || subtle.ConstantTimeCompare([]byte(cleanCode(c.Code)), []byte(cleanCode(s.setupCode))) != 1 {
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": "wrong setup code, it's in PingBuddy's log"})
 		return
 	}
 	email, err := cleanEmail(c.Email)

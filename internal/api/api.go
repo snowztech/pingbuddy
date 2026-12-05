@@ -3,6 +3,7 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"log"
@@ -20,10 +21,19 @@ type Server struct {
 	version string
 	resetMu sync.Mutex
 	reset   resetCode
+
+	// setupCode guards the first account, so whoever finds a fresh install
+	// on the internet before its owner can't claim it. Empty once there is one.
+	setupCode string
 }
 
 func New(s *store.Store, mail notify.Mail, version string) *Server {
-	return &Server{store: s, mail: mail, version: version}
+	srv := &Server{store: s, mail: mail, version: version}
+	if has, err := s.HasUser(context.Background()); err == nil && !has {
+		srv.setupCode = newCode()
+		log.Printf("no account yet, create it in the dashboard with setup code: %s", srv.setupCode)
+	}
+	return srv
 }
 
 func (s *Server) Handler() http.Handler {

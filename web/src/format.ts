@@ -101,7 +101,8 @@ export function scheduleLabel(cron: string) {
 /** Adds https:// when someone types a bare domain, the way a browser would. */
 export function withScheme(url: string) {
   const u = url.trim();
-  return u && !/^https?:\/\//i.test(u) ? `https://${u}` : u;
+  // Any scheme:// stays, so ftp://x reaches the server and gets a clear "http or https only".
+  return u && !/^[a-z][a-z0-9+.-]*:\/\//i.test(u) ? `https://${u}` : u;
 }
 
 /** 840 KB, 12.4 MB, 1.2 GB. */

@@ -108,11 +108,25 @@ WantedBy=multi-user.target
 EOF
 $sudo systemctl daemon-reload
 $sudo systemctl enable pingbuddy >/dev/null 2>&1
+started=$(date '+%Y-%m-%d %H:%M:%S')
 $sudo systemctl restart pingbuddy
 
 port=$($sudo sed -n 's/^PORT=//p' "$env_file")
 host=$(hostname -I 2>/dev/null | awk '{print $1}')
+# A fresh install logs a setup code, needed to create the first account. Each
+# start makes a new one, so only read what this start logged.
+code=""
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+  code=$($sudo journalctl -u pingbuddy --no-pager --since "$started" 2>/dev/null | sed -n 's/.*setup code: \([A-Z0-9-]*\).*/\1/p' | tail -n 1)
+  [ -n "$code" ] && break
+  sleep 1
+done
 say ""
-say "PingBuddy is running. Open http://${host:-your-server}:${port:-8080} and create your account."
+if [ -n "$code" ]; then
+  say "PingBuddy is running. Open http://${host:-your-server}:${port:-8080} and create your account"
+  say "with this setup code: $code"
+else
+  say "PingBuddy is running at http://${host:-your-server}:${port:-8080}"
+fi
 say "  Settings: $env_file"
 say "  Logs:     journalctl -u pingbuddy"

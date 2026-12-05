@@ -57,8 +57,7 @@ func (s *Server) requestReset(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
-	raw := rand.Text()
-	code := raw[:5] + "-" + raw[5:10]
+	code := newCode()
 	s.reset = resetCode{hash: hashToken(cleanCode(code)), issued: now, expires: now.Add(resetLifetime)}
 
 	log.Printf("password reset code for %s: %s (works for 15 minutes)", user.Email, code)
@@ -126,4 +125,10 @@ func (s *Server) confirmReset(w http.ResponseWriter, r *http.Request) {
 // cleanCode forgives the ways people paste a code: lower case, spaces, no dash.
 func cleanCode(code string) string {
 	return strings.ToUpper(strings.NewReplacer("-", "", " ", "").Replace(code))
+}
+
+// newCode is a one-time code people copy from an email or a log, like ABCDE-FGHIJ.
+func newCode() string {
+	raw := rand.Text()
+	return raw[:5] + "-" + raw[5:10]
 }
