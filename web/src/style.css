@@ -475,6 +475,3 @@ a.pb-row:focus-visible, .pb-stretch:focus-visible { outline: none; box-shadow: i
 .pb-editor-foot-end { display: flex; gap: var(--sn-s-2); margin-left: auto; }
 .pb-danger-text.sn-btn { margin-left: calc(-1 * var(--sn-s-3)); color: var(--sn-danger); }
 .pb-links { display: inline-flex; flex-wrap: wrap; gap: var(--sn-s-3); }
-/* Header icons react with color only, like the theme toggle's dot. */
-.pb-header-end > a.sn-icon-btn { color: var(--sn-fg-muted); }
-.pb-header-end > a.sn-icon-btn:hover, .pb-header-end > a.sn-icon-btn[aria-current="page"] { background: none; color: var(--sn-fg); }
