@@ -1,0 +1,17 @@
+# docker compose up -d, then open http://your-server:8080
+# Settings go in an .env file next to this one, see .env.example.
+services:
+  pingbuddy:
+    image: ghcr.io/snowztech/pingbuddy:latest
+    container_name: pingbuddy
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    volumes:
+      - pingbuddy:/data
+    env_file:
+      - path: .env
+        required: false
+
+volumes:
+  pingbuddy:

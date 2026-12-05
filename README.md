@@ -30,17 +30,32 @@ It runs as a single Go binary with the dashboard built in. Data lives in one SQL
 
 ## Install
 
-Once the first release is out:
+Once the first release is out, pick one:
+
+**Docker Compose**, which is also how Coolify and Dokploy run it:
+
+```sh
+curl -O https://raw.githubusercontent.com/snowztech/pingbuddy/main/compose.yaml
+docker compose up -d
+```
+
+**Docker:**
 
 ```sh
 docker run -d --name pingbuddy -p 8080:8080 -v pingbuddy:/data ghcr.io/snowztech/pingbuddy
 ```
 
-Open `http://your-server:8080` and create your admin account. For your own domain and HTTPS, put it behind the proxy you already run, like Caddy, Traefik or Coolify.
+**A Linux server without Docker:**
 
-Prefer no Docker? Download the binary for your platform from [Releases](https://github.com/snowztech/pingbuddy/releases) and run it under systemd.
+```sh
+curl -fsSL https://raw.githubusercontent.com/snowztech/pingbuddy/main/install.sh | sh
+```
 
-Forgot your password? Click **Forgot password?** on the sign-in page. The reset code goes to your email if SMTP is set up, and always to PingBuddy's log (`docker logs pingbuddy`, or the logs tab in Coolify). No access to either? `pingbuddy reset-password` on the server prints a new password.
+It checks the download, installs the binary, and runs PingBuddy as a systemd service that starts on boot. Run it again to upgrade. On macOS it installs the binary only.
+
+Then open `http://your-server:8080` and create your account. For your own domain and HTTPS, put it behind the proxy you already run, like Caddy, Traefik or Coolify.
+
+Forgot your password? Click **Forgot password?** on the sign-in page. The reset code goes to your email if email is set up, and always to PingBuddy's log (`docker logs pingbuddy`, `journalctl -u pingbuddy`, or the logs tab in Coolify). No access to either? `pingbuddy reset-password` on the server prints a new password.
 
 ## What it does
 
@@ -74,7 +89,7 @@ Forgot your password? Click **Forgot password?** on the sign-in page. The reset 
 
 ## Configuration
 
-Everything has a default, so none of these are needed to start.
+Everything has a default, so none of these are needed to start. With Compose they go in an `.env` file next to `compose.yaml`, see [.env.example](.env.example). With the install script they're in `/etc/pingbuddy/pingbuddy.env`.
 
 | Variable | Default | What it does |
 | --- | --- | --- |

@@ -1,0 +1,118 @@
+#!/bin/sh
+# Installs or upgrades PingBuddy from the latest GitHub release:
+#
+#   curl -fsSL https://raw.githubusercontent.com/snowztech/pingbuddy/main/install.sh | sh
+#
+# On Linux with systemd it also runs PingBuddy as a service that starts on boot.
+# Run it again to upgrade. PINGBUDDY_VERSION=v1.2.3 picks a version.
+set -eu
+
+repo=snowztech/pingbuddy
+version=${PINGBUDDY_VERSION:-latest}
+releases=${PINGBUDDY_RELEASES:-https://github.com/$repo/releases}
+bin_dir=/usr/local/bin
+data_dir=/var/lib/pingbuddy
+env_file=/etc/pingbuddy/pingbuddy.env
+
+say() { printf '%s\n' "$*"; }
+fail() { printf 'pingbuddy: %s\n' "$*" >&2; exit 1; }
+
+case $(uname -s) in
+  Linux) os=linux ;;
+  Darwin) os=darwin ;;
+  *) fail "no build for $(uname -s). Use Docker, see the README" ;;
+esac
+case $(uname -m) in
+  x86_64 | amd64) arch=amd64 ;;
+  aarch64 | arm64) arch=arm64 ;;
+  *) fail "no build for $(uname -m). Use Docker, or build from source" ;;
+esac
+command -v curl >/dev/null || fail "curl is needed, install it first"
+
+sudo=""
+if [ "$(id -u)" -ne 0 ]; then
+  command -v sudo >/dev/null || fail "run this as root, or install sudo"
+  sudo=sudo
+fi
+
+if [ "$version" = latest ]; then url=$releases/latest/download; else url=$releases/download/$version; fi
+name=pingbuddy-$os-$arch.tar.gz
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+say "Downloading PingBuddy for $os/$arch…"
+curl -fsSL "$url/$name" -o "$tmp/$name" || fail "couldn't download $url/$name"
+curl -fsSL "$url/checksums.txt" -o "$tmp/checksums.txt" || fail "couldn't download $url/checksums.txt"
+(
+  cd "$tmp"
+  grep " $name\$" checksums.txt >want.txt
+  if command -v sha256sum >/dev/null; then sha256sum -c want.txt; else shasum -a 256 -c want.txt; fi
+) >/dev/null 2>&1 || fail "the download doesn't match its checksum, try again"
+tar -xzf "$tmp/$name" -C "$tmp"
+$sudo mkdir -p "$bin_dir"
+$sudo install -m 755 "$tmp/pingbuddy" "$bin_dir/pingbuddy"
+say "Installed PingBuddy $("$bin_dir/pingbuddy" version) to $bin_dir/pingbuddy"
+
+if [ "$os" != linux ] || ! command -v systemctl >/dev/null || [ ! -d /run/systemd/system ]; then
+  say ""
+  say "Start it with:"
+  say "  DATA_DIR=\$HOME/.pingbuddy pingbuddy"
+  say "Then open http://localhost:8080 and create your account."
+  exit 0
+fi
+
+id pingbuddy >/dev/null 2>&1 || $sudo useradd --system --home-dir "$data_dir" --shell /usr/sbin/nologin pingbuddy
+$sudo install -d -o pingbuddy -g pingbuddy -m 750 "$data_dir"
+if [ ! -f "$env_file" ]; then
+  $sudo install -d -m 755 "$(dirname "$env_file")"
+  # Same settings as .env.example, plus the two the service needs.
+  $sudo tee "$env_file" >/dev/null <<EOF
+# PingBuddy settings. Restart after a change: sudo systemctl restart pingbuddy
+PORT=8080
+DATA_DIR=$data_dir
+
+# Email, for email alerts and password reset codes. Optional.
+# The easy way is Resend (https://resend.com):
+# EMAIL_FROM=alerts@your-domain.com
+# RESEND_API_KEY=re_your_api_key
+#
+# Or any SMTP server:
+# SMTP_HOST=smtp.example.com
+# SMTP_PORT=587
+# SMTP_USERNAME=
+# SMTP_PASSWORD=
+EOF
+  $sudo chown root:pingbuddy "$env_file"
+  $sudo chmod 640 "$env_file"
+fi
+
+$sudo tee /etc/systemd/system/pingbuddy.service >/dev/null <<EOF
+[Unit]
+Description=PingBuddy
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=pingbuddy
+EnvironmentFile=$env_file
+ExecStart=$bin_dir/pingbuddy
+Restart=on-failure
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=$data_dir
+
+[Install]
+WantedBy=multi-user.target
+EOF
+$sudo systemctl daemon-reload
+$sudo systemctl enable pingbuddy >/dev/null 2>&1
+$sudo systemctl restart pingbuddy
+
+port=$($sudo sed -n 's/^PORT=//p' "$env_file")
+host=$(hostname -I 2>/dev/null | awk '{print $1}')
+say ""
+say "PingBuddy is running. Open http://${host:-your-server}:${port:-8080} and create your account."
+say "  Settings: $env_file"
+say "  Logs:     journalctl -u pingbuddy"
