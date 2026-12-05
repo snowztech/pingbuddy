@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"path/filepath"
 	"strings"
@@ -36,8 +37,24 @@ func autoHTTPS(domain, dataDir string, isStatusDomain func(context.Context, stri
 		http.Redirect(w, r, "https://"+stripPort(r.Host)+r.URL.RequestURI(), http.StatusMovedPermanently)
 	})
 	plain = &http.Server{Addr: ":80", Handler: m.HTTPHandler(fallback)}
-	secure = &http.Server{Addr: ":443", Handler: h, TLSConfig: m.TLSConfig()}
+	secure = &http.Server{Addr: ":443", Handler: h, TLSConfig: m.TLSConfig(), ErrorLog: log.New(handshakeLog{}, "", 0)}
 	return plain, secure
+}
+
+// handshakeLog drops the TLS handshake errors that bots scanning the server's
+// IP cause all day, and keeps the ones about getting a certificate.
+type handshakeLog struct{}
+
+func (handshakeLog) Write(p []byte) (int, error) {
+	if !isScannerNoise(string(p)) {
+		log.Print(string(p))
+	}
+	return len(p), nil
+}
+
+func isScannerNoise(line string) bool {
+	return strings.Contains(line, "TLS handshake error") &&
+		(!strings.Contains(line, "acme") || strings.Contains(line, "missing server name"))
 }
 
 // hostPolicy only lets PingBuddy ask for certificates for domains it serves,
