@@ -78,7 +78,7 @@ function Shell() {
           </nav>
           <div className="pb-header-end">
             <ThemeToggle />
-            <Link to="/settings" className="sn-icon-btn" aria-label="Settings" title="Settings" aria-current={path === "/settings" ? "page" : undefined}>
+            <Link to="/settings" className="sn-icon-btn" aria-label="Settings" aria-current={path === "/settings" ? "page" : undefined}>
               <SettingsIcon size={18} />
             </Link>
           </div>
