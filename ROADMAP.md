@@ -32,8 +32,8 @@ Move from two services (Next.js app + Go monitor) and MongoDB to a single Go bin
 - [x] **New repo** `snowztech/pingbuddy`.
 - [ ] **Archive the old repos.** Archive `pingbuddy-app` and `pingbuddy-monitor` with a pointer to it.
 - [x] **Monitor first.** Bring the Go monitor over and swap MongoDB for SQLite (`modernc.org/sqlite`, no CGO). Migrations are SQL files embedded in the binary. Keep the one-alert-per-outage fix from pingbuddy-monitor#4.
-- [ ] **API.** The Next.js server actions become JSON endpoints in the Go server. There are about 17 of them.
-- [ ] **Auth.** Password + session cookie in Go. First launch asks you to create the admin account. No next-auth, no OAuth.
+- [x] **API.** The Next.js server actions become JSON endpoints in the Go server. There are about 17 of them.
+- [x] **Auth.** Password + session cookie in Go. First launch asks you to create the admin account. No next-auth, no OAuth.
 - [ ] **UI.** Move the dashboard from Next.js to Vite + React. The shadcn and Tailwind components carry over. Built into `web/dist` and embedded with `go:embed`.
 - [ ] **Public status page** `/s/:slug` rendered by Go templates. Loads fast, works without JavaScript.
 - [ ] **No billing.** Stripe and the plan limits go. Git history keeps them if a cloud version ever happens.

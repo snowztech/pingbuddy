@@ -1,12 +1,16 @@
 package store
 
-import "context"
+import (
+	"context"
+	"database/sql"
+	"errors"
+)
 
 // A Channel is where alerts go. Every monitor alerts every channel.
 type Channel struct {
-	ID     int64
-	Kind   string // discord, slack, webhook or email
-	Target string // a webhook URL or an email address
+	ID     int64  `json:"id"`
+	Kind   string `json:"kind"`   // discord, slack, webhook or email
+	Target string `json:"target"` // a webhook URL or an email address
 }
 
 func (s *Store) AddChannel(ctx context.Context, c Channel) (int64, error) {
@@ -24,7 +28,7 @@ func (s *Store) Channels(ctx context.Context) ([]Channel, error) {
 	}
 	defer rows.Close()
 
-	var channels []Channel
+	channels := []Channel{}
 	for rows.Next() {
 		var c Channel
 		if err := rows.Scan(&c.ID, &c.Kind, &c.Target); err != nil {
@@ -33,4 +37,17 @@ func (s *Store) Channels(ctx context.Context) ([]Channel, error) {
 		channels = append(channels, c)
 	}
 	return channels, rows.Err()
+}
+
+func (s *Store) GetChannel(ctx context.Context, id int64) (Channel, error) {
+	c := Channel{ID: id}
+	err := s.db.QueryRowContext(ctx, `SELECT kind, target FROM channels WHERE id = ?`, id).Scan(&c.Kind, &c.Target)
+	if errors.Is(err, sql.ErrNoRows) {
+		return c, ErrNotFound
+	}
+	return c, err
+}
+
+func (s *Store) DeleteChannel(ctx context.Context, id int64) error {
+	return oneRow(s.db.ExecContext(ctx, `DELETE FROM channels WHERE id = ?`, id))
 }

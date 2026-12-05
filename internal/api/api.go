@@ -1,0 +1,100 @@
+// Package api is the JSON API the dashboard uses. Everything under /api needs
+// a session, except first-run setup and login.
+package api
+
+import (
+	"encoding/json"
+	"errors"
+	"log"
+	"net/http"
+	"strconv"
+
+	"github.com/snowztech/pingbuddy/internal/notify"
+	"github.com/snowztech/pingbuddy/internal/store"
+)
+
+type Server struct {
+	store *store.Store
+	smtp  notify.SMTP
+}
+
+func New(s *store.Store, smtp notify.SMTP) *Server {
+	return &Server{store: s, smtp: smtp}
+}
+
+func (s *Server) Handler() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("ok")) })
+
+	mux.HandleFunc("GET /api/setup", s.setupNeeded)
+	mux.HandleFunc("POST /api/setup", s.setup)
+	mux.HandleFunc("POST /api/login", s.login)
+	mux.HandleFunc("POST /api/logout", s.logout)
+
+	auth := func(pattern string, h http.HandlerFunc) { mux.Handle(pattern, s.requireUser(h)) }
+	auth("GET /api/me", s.me)
+
+	auth("GET /api/monitors", s.listMonitors)
+	auth("POST /api/monitors", s.createMonitor)
+	auth("GET /api/monitors/{id}", s.getMonitor)
+	auth("PUT /api/monitors/{id}", s.updateMonitor)
+	auth("DELETE /api/monitors/{id}", s.deleteMonitor)
+	auth("GET /api/monitors/{id}/checks", s.listChecks)
+
+	auth("GET /api/jobs", s.listJobs)
+	auth("POST /api/jobs", s.createJob)
+	auth("GET /api/jobs/{id}", s.getJob)
+	auth("PUT /api/jobs/{id}", s.updateJob)
+	auth("DELETE /api/jobs/{id}", s.deleteJob)
+	auth("GET /api/jobs/{id}/runs", s.listRuns)
+
+	auth("GET /api/channels", s.listChannels)
+	auth("POST /api/channels", s.createChannel)
+	auth("DELETE /api/channels/{id}", s.deleteChannel)
+	auth("POST /api/channels/{id}/test", s.testChannel)
+
+	// Refuses cross-site requests that change something, so another site
+	// can't use your session.
+	return http.NewCrossOriginProtection().Handler(mux)
+}
+
+// errBadInput is an error the client can fix, sent back as a 400 with its message.
+type errBadInput string
+
+func (e errBadInput) Error() string { return string(e) }
+
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	json.NewEncoder(w).Encode(v)
+}
+
+func writeError(w http.ResponseWriter, err error) {
+	var bad errBadInput
+	switch {
+	case errors.As(err, &bad):
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": bad.Error()})
+	case errors.Is(err, store.ErrNotFound):
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not found"})
+	default:
+		log.Printf("api: %v", err)
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "something went wrong, see the server logs"})
+	}
+}
+
+func readJSON(w http.ResponseWriter, r *http.Request, v any) error {
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(v); err != nil {
+		return errBadInput("invalid JSON: " + err.Error())
+	}
+	return nil
+}
+
+func pathID(r *http.Request) (int64, error) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id < 1 {
+		return 0, store.ErrNotFound
+	}
+	return id, nil
+}

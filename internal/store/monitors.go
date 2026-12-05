@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"time"
 )
 
@@ -12,28 +13,39 @@ const (
 )
 
 type Monitor struct {
-	ID              int64
-	URL             string
-	IntervalMinutes int
-	ExpectStatus    int    // the only status that counts as up, like 200. Zero keeps the default set
-	ExpectBody      string // text the page must contain to count as up, like "ok"
-	Paused          bool
-	Status          string
-	NextCheck       time.Time
+	ID              int64     `json:"id"`
+	URL             string    `json:"url"`
+	IntervalMinutes int       `json:"interval_minutes"`
+	ExpectStatus    int       `json:"expect_status"` // the only status that counts as up, like 200. Zero keeps the default set
+	ExpectBody      string    `json:"expect_body"`   // text the page must contain to count as up, like "ok"
+	Paused          bool      `json:"paused"`
+	Status          string    `json:"status"`
+	NextCheck       time.Time `json:"next_check"`
+
+	// Filled by Monitors and GetMonitor, from the checks.
+	LastCheck *Check `json:"last_check"`
+	Uptime    Uptime `json:"uptime"`
+}
+
+// Uptime is the share of checks that were up, in percent. Nil means no checks in that window.
+type Uptime struct {
+	Day   *float64 `json:"day"`
+	Week  *float64 `json:"week"`
+	Month *float64 `json:"month"`
 }
 
 type Check struct {
-	MonitorID  int64
-	At         time.Time
-	Up         bool
-	ResponseMS int64
-	Error      string
+	MonitorID  int64     `json:"-"`
+	At         time.Time `json:"at"`
+	Up         bool      `json:"up"`
+	ResponseMS int64     `json:"response_ms"`
+	Error      string    `json:"error"`
 }
 
 func (s *Store) AddMonitor(ctx context.Context, m Monitor) (int64, error) {
 	res, err := s.db.ExecContext(ctx,
-		`INSERT INTO monitors (url, interval_minutes, expect_status, expect_body) VALUES (?, ?, ?, ?)`,
-		m.URL, m.IntervalMinutes, m.ExpectStatus, m.ExpectBody)
+		`INSERT INTO monitors (url, interval_minutes, expect_status, expect_body, paused, next_check) VALUES (?, ?, ?, ?, ?, unixepoch())`,
+		m.URL, m.IntervalMinutes, m.ExpectStatus, m.ExpectBody, m.Paused)
 	if err != nil {
 		return 0, err
 	}
@@ -85,4 +97,118 @@ func (s *Store) RecordCheck(ctx context.Context, c Check) error {
 		return err
 	}
 	return tx.Commit()
+}
+
+// Monitors returns every monitor with its last check and uptime, oldest first.
+func (s *Store) Monitors(ctx context.Context, now time.Time) ([]Monitor, error) {
+	return s.monitors(ctx, now, 0)
+}
+
+func (s *Store) GetMonitor(ctx context.Context, id int64, now time.Time) (Monitor, error) {
+	list, err := s.monitors(ctx, now, id)
+	if err != nil {
+		return Monitor{}, err
+	}
+	if len(list) == 0 {
+		return Monitor{}, ErrNotFound
+	}
+	return list[0], nil
+}
+
+// monitors lists one monitor when id is set, or all of them when it's 0.
+func (s *Store) monitors(ctx context.Context, now time.Time, id int64) ([]Monitor, error) {
+	day, week, month := now.Add(-24*time.Hour).Unix(), now.Add(-7*24*time.Hour).Unix(), now.Add(-30*24*time.Hour).Unix()
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT m.id, m.url, m.interval_minutes, m.expect_status, m.expect_body, m.paused, m.status, m.next_check,
+		       l.at, l.up, l.response_ms, l.error,
+		       (SELECT avg(up) * 100 FROM checks WHERE monitor_id = m.id AND at >= ?1),
+		       (SELECT avg(up) * 100 FROM checks WHERE monitor_id = m.id AND at >= ?2),
+		       (SELECT avg(up) * 100 FROM checks WHERE monitor_id = m.id AND at >= ?3)
+		FROM monitors m
+		LEFT JOIN checks l ON l.id = (SELECT max(id) FROM checks WHERE monitor_id = m.id)
+		WHERE ?4 = 0 OR m.id = ?4
+		ORDER BY m.id`, day, week, month, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	list := []Monitor{}
+	for rows.Next() {
+		var m Monitor
+		var next int64
+		var at, responseMS sql.NullInt64
+		var up sql.NullBool
+		var lastErr sql.NullString
+		var d, w, mo sql.NullFloat64
+		if err := rows.Scan(&m.ID, &m.URL, &m.IntervalMinutes, &m.ExpectStatus, &m.ExpectBody, &m.Paused, &m.Status, &next,
+			&at, &up, &responseMS, &lastErr, &d, &w, &mo); err != nil {
+			return nil, err
+		}
+		m.NextCheck = time.Unix(next, 0)
+		if at.Valid {
+			m.LastCheck = &Check{MonitorID: m.ID, At: time.Unix(at.Int64, 0), Up: up.Bool, ResponseMS: responseMS.Int64, Error: lastErr.String}
+		}
+		m.Uptime = Uptime{Day: ptr(d), Week: ptr(w), Month: ptr(mo)}
+		list = append(list, m)
+	}
+	return list, rows.Err()
+}
+
+// UpdateMonitor saves the settings of a monitor and checks it again soon.
+// A new URL starts over as pending, so the first check of it doesn't alert.
+func (s *Store) UpdateMonitor(ctx context.Context, m Monitor) error {
+	res, err := s.db.ExecContext(ctx, `
+		UPDATE monitors SET
+			status = CASE WHEN url = ?1 THEN status ELSE 'pending' END,
+			url = ?1, interval_minutes = ?2, expect_status = ?3, expect_body = ?4, paused = ?5, next_check = unixepoch()
+		WHERE id = ?6`,
+		m.URL, m.IntervalMinutes, m.ExpectStatus, m.ExpectBody, m.Paused, m.ID)
+	return oneRow(res, err)
+}
+
+func (s *Store) DeleteMonitor(ctx context.Context, id int64) error {
+	return oneRow(s.db.ExecContext(ctx, `DELETE FROM monitors WHERE id = ?`, id))
+}
+
+// Checks returns the checks of a monitor since a time, newest first, at most limit of them.
+func (s *Store) Checks(ctx context.Context, monitorID int64, since time.Time, limit int) ([]Check, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT at, up, response_ms, error FROM checks WHERE monitor_id = ? AND at >= ? ORDER BY at DESC LIMIT ?`,
+		monitorID, since.Unix(), limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	list := []Check{}
+	for rows.Next() {
+		c := Check{MonitorID: monitorID}
+		var at int64
+		if err := rows.Scan(&at, &c.Up, &c.ResponseMS, &c.Error); err != nil {
+			return nil, err
+		}
+		c.At = time.Unix(at, 0)
+		list = append(list, c)
+	}
+	return list, rows.Err()
+}
+
+func ptr(f sql.NullFloat64) *float64 {
+	if !f.Valid {
+		return nil
+	}
+	return &f.Float64
+}
+
+// oneRow turns an update or delete that touched nothing into ErrNotFound.
+func oneRow(res sql.Result, err error) error {
+	if err != nil {
+		return err
+	}
+	n, err := res.RowsAffected()
+	if err == nil && n == 0 {
+		err = ErrNotFound
+	}
+	return err
 }
