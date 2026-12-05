@@ -62,7 +62,7 @@ func startServer(t *testing.T) (client, *store.Store) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	srv := httptest.NewServer(New(db, notify.SMTP{}, "test").Handler())
+	srv := httptest.NewServer(New(db, notify.Mail{}, "test").Handler())
 	t.Cleanup(srv.Close)
 	return newClient(t, srv.URL), db
 }

@@ -47,8 +47,8 @@ type Notifier interface {
 	Send(ctx context.Context, a Alert) error
 }
 
-// New returns the notifier for a channel. smtp is only used by email channels.
-func New(c store.Channel, smtp SMTP) (Notifier, error) {
+// New returns the notifier for a channel. mail is only used by email channels.
+func New(c store.Channel, mail Mail) (Notifier, error) {
 	switch c.Kind {
 	case "discord":
 		return Discord{URL: c.Target}, nil
@@ -57,10 +57,10 @@ func New(c store.Channel, smtp SMTP) (Notifier, error) {
 	case "webhook":
 		return Webhook{URL: c.Target}, nil
 	case "email":
-		if smtp.Host == "" {
-			return nil, fmt.Errorf("email channel %s needs SMTP_HOST", c.Target)
+		if !mail.Ready() {
+			return nil, fmt.Errorf("email channel %s needs RESEND_API_KEY or SMTP_HOST", c.Target)
 		}
-		return Email{To: c.Target, SMTP: smtp}, nil
+		return Email{To: c.Target, Mail: mail}, nil
 	}
 	return nil, fmt.Errorf("unknown channel kind %q", c.Kind)
 }

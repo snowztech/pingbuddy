@@ -16,14 +16,14 @@ import (
 
 type Server struct {
 	store   *store.Store
-	smtp    notify.SMTP
+	mail    notify.Mail
 	version string
 	resetMu sync.Mutex
 	reset   resetCode
 }
 
-func New(s *store.Store, smtp notify.SMTP, version string) *Server {
-	return &Server{store: s, smtp: smtp, version: version}
+func New(s *store.Store, mail notify.Mail, version string) *Server {
+	return &Server{store: s, mail: mail, version: version}
 }
 
 func (s *Server) Handler() http.Handler {
