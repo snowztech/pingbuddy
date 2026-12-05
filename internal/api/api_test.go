@@ -237,8 +237,18 @@ func TestChannels(t *testing.T) {
 		t.Fatalf("unknown kind: got %d, want 400", code)
 	}
 	var ch store.Channel
-	if code := c.do("POST", "/api/channels", store.Channel{Kind: "webhook", Target: hook.URL}, &ch); code != 201 {
-		t.Fatalf("create: got %d, want 201", code)
+	if code := c.do("POST", "/api/channels", store.Channel{Kind: "webhook", Target: hook.URL, Name: "  #ops "}, &ch); code != 201 || ch.Name != "#ops" {
+		t.Fatalf("create: got %d and name %q, want 201 and #ops", code, ch.Name)
+	}
+	if code := c.do("PUT", "/api/channels/1", map[string]string{"name": "On-call"}, nil); code != 204 {
+		t.Fatalf("rename: got %d, want 204", code)
+	}
+	if code := c.do("PUT", "/api/channels/1", map[string]string{"name": strings.Repeat("x", 41)}, nil); code != 400 {
+		t.Fatalf("rename to a long name: got %d, want 400", code)
+	}
+	var list []store.Channel
+	if c.do("GET", "/api/channels", nil, &list); len(list) != 1 || list[0].Name != "On-call" {
+		t.Fatalf("list after rename: got %+v, want one channel named On-call", list)
 	}
 	if code := c.do("POST", "/api/channels/1/test", nil, nil); code != 204 || got["test"] != true {
 		t.Fatalf("test: got %d and %v, want 204 and a test alert at the webhook", code, got)

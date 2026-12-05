@@ -475,3 +475,10 @@ a.pb-row:focus-visible, .pb-stretch:focus-visible { outline: none; box-shadow: i
 .pb-editor-foot-end { display: flex; gap: var(--sn-s-2); margin-left: auto; }
 .pb-danger-text.sn-btn { margin-left: calc(-1 * var(--sn-s-3)); color: var(--sn-danger); }
 .pb-links { display: inline-flex; flex-wrap: wrap; gap: var(--sn-s-3); }
+
+/* A name you can click and type into, that reads as plain text until you do. */
+.pb-inline-name { width: 100%; max-width: 280px; margin: -2px 0 -2px calc(-1 * var(--sn-s-2)); padding: 2px var(--sn-s-2); border: 1px solid transparent; border-radius: var(--sn-radius-control); background: transparent; color: var(--sn-fg); font: inherit; font-weight: 500; transition: border-color var(--sn-transition), background var(--sn-transition); }
+.pb-inline-name::placeholder { color: var(--sn-fg); opacity: 1; }
+.pb-inline-name:hover { border-color: var(--sn-border); }
+.pb-inline-name:focus { outline: none; border-color: var(--sn-border-strong, var(--sn-fg-muted)); background: var(--sn-bg); box-shadow: var(--sn-focus-ring); }
+.pb-inline-name:focus::placeholder { color: var(--sn-fg-subtle); }

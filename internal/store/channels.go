@@ -11,10 +11,11 @@ type Channel struct {
 	ID     int64  `json:"id"`
 	Kind   string `json:"kind"`   // discord, slack, webhook or email
 	Target string `json:"target"` // a webhook URL or an email address
+	Name   string `json:"name"`   // optional, like #ops. Empty shows the kind
 }
 
 func (s *Store) AddChannel(ctx context.Context, c Channel) (int64, error) {
-	res, err := s.db.ExecContext(ctx, `INSERT INTO channels (kind, target) VALUES (?, ?)`, c.Kind, c.Target)
+	res, err := s.db.ExecContext(ctx, `INSERT INTO channels (kind, target, name) VALUES (?, ?, ?)`, c.Kind, c.Target, c.Name)
 	if err != nil {
 		return 0, err
 	}
@@ -22,13 +23,13 @@ func (s *Store) AddChannel(ctx context.Context, c Channel) (int64, error) {
 }
 
 func (s *Store) Channels(ctx context.Context) ([]Channel, error) {
-	return s.channels(ctx, `SELECT id, kind, target FROM channels ORDER BY id`)
+	return s.channels(ctx, `SELECT id, kind, target, name FROM channels ORDER BY id`)
 }
 
 // AlertChannels returns the channels a monitor's alerts go to.
 func (s *Store) AlertChannels(ctx context.Context, monitorID int64) ([]Channel, error) {
 	return s.channels(ctx, `
-		SELECT c.id, c.kind, c.target FROM channels c JOIN monitors m ON m.id = ?1
+		SELECT c.id, c.kind, c.target, c.name FROM channels c JOIN monitors m ON m.id = ?1
 		WHERE m.alert_all = 1 OR c.id IN (SELECT channel_id FROM monitor_channels WHERE monitor_id = ?1)
 		ORDER BY c.id`, monitorID)
 }
@@ -43,7 +44,7 @@ func (s *Store) channels(ctx context.Context, query string, args ...any) ([]Chan
 	channels := []Channel{}
 	for rows.Next() {
 		var c Channel
-		if err := rows.Scan(&c.ID, &c.Kind, &c.Target); err != nil {
+		if err := rows.Scan(&c.ID, &c.Kind, &c.Target, &c.Name); err != nil {
 			return nil, err
 		}
 		channels = append(channels, c)
@@ -53,11 +54,15 @@ func (s *Store) channels(ctx context.Context, query string, args ...any) ([]Chan
 
 func (s *Store) GetChannel(ctx context.Context, id int64) (Channel, error) {
 	c := Channel{ID: id}
-	err := s.db.QueryRowContext(ctx, `SELECT kind, target FROM channels WHERE id = ?`, id).Scan(&c.Kind, &c.Target)
+	err := s.db.QueryRowContext(ctx, `SELECT kind, target, name FROM channels WHERE id = ?`, id).Scan(&c.Kind, &c.Target, &c.Name)
 	if errors.Is(err, sql.ErrNoRows) {
 		return c, ErrNotFound
 	}
 	return c, err
+}
+
+func (s *Store) RenameChannel(ctx context.Context, id int64, name string) error {
+	return oneRow(s.db.ExecContext(ctx, `UPDATE channels SET name = ? WHERE id = ?`, name, id))
 }
 
 func (s *Store) DeleteChannel(ctx context.Context, id int64) error {

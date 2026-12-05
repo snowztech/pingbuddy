@@ -65,13 +65,16 @@ export function ChannelMark({ kind, size = 16 }: { kind: ChannelKind; size?: num
   return <MailIcon size={size} />;
 }
 
-/** "Email · me@example.com", short enough for one line. */
+/** The name it was given, or its kind. */
+export const channelName = (c: Channel) => c.name || channelNames[c.kind];
+
+/** "#ops · discord.com", short enough for one line. Never the full webhook link: it works like a password. */
 export function channelLabel(c: Channel) {
-  if (c.kind === "email") return `Email · ${c.target}`;
+  if (c.kind === "email") return `${channelName(c)} · ${c.target}`;
   try {
-    return `${channelNames[c.kind]} · ${new URL(c.target).host}`;
+    return `${channelName(c)} · ${new URL(c.target).host}`;
   } catch {
-    return channelNames[c.kind];
+    return channelName(c);
   }
 }
 
@@ -224,7 +227,8 @@ const kinds: { value: ChannelKind; label: string; field: string; placeholder: st
 export function ChannelDialog({ open, start = "email", onClose, onSaved }: { open: boolean; start?: ChannelKind; onClose: () => void; onSaved: (c: Channel) => void }) {
   const [kind, setKind] = useState<ChannelKind>(start);
   const [target, setTarget] = useState("");
-  useEffect(() => { if (open) { setTarget(""); setKind(start); } }, [open, start]);
+  const [name, setName] = useState("");
+  useEffect(() => { if (open) { setTarget(""); setName(""); setKind(start); } }, [open, start]);
   const k = kinds.find((x) => x.value === kind)!;
 
   return (
@@ -233,7 +237,7 @@ export function ChannelDialog({ open, start = "email", onClose, onSaved }: { ope
       onClose={onClose}
       title="Add an alert channel"
       submit="Add channel"
-      onSubmit={async () => onSaved(await api<Channel>("POST", "/channels", { kind, target: target.trim() }))}
+      onSubmit={async () => onSaved(await api<Channel>("POST", "/channels", { kind, target: target.trim(), name: name.trim() }))}
     >
       <Segmented<ChannelKind> label="Channel type" options={kinds.map((x) => ({ value: x.value, label: <span className="pb-kind"><ChannelMark kind={x.value} size={14} />{x.label}</span> }))} value={kind} onChange={(v) => { setKind(v); setTarget(""); }} />
       <Field label={k.field} htmlFor="c-target" hint={k.hint}>
@@ -247,6 +251,9 @@ export function ChannelDialog({ open, start = "email", onClose, onSaved }: { ope
           spellCheck={false}
           required
         />
+      </Field>
+      <Field label="Name" htmlFor="c-name" hint="Optional. Helps when you have more than one.">
+        <Input id="c-name" value={name} onChange={(e) => setName(e.target.value)} placeholder={kind === "email" ? "Work" : "#ops"} maxLength={40} autoComplete="off" />
       </Field>
     </FormDialog>
   );

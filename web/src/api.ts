@@ -59,6 +59,7 @@ export interface Channel {
   id: number;
   kind: ChannelKind;
   target: string;
+  name: string;
 }
 
 export class ApiError extends Error {

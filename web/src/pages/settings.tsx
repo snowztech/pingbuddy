@@ -3,7 +3,7 @@ import { ArrowUpRightIcon, BellIcon, Button, DatabaseIcon, IconButton, PlusIcon,
 import { CopyButton, toast } from "@snowztech/ui/client";
 import { api, useApi, type Channel, type ChannelKind, type DataInfo } from "../api";
 import { bytes, count, dateTime } from "../format";
-import { ChannelDialog, ChannelMark, channelNames as names, PasswordDialog } from "../forms";
+import { ChannelDialog, ChannelMark, channelName, channelNames as names, PasswordDialog } from "../forms";
 import { navigate } from "../router";
 import { Confirm, Loading, LoadError, PageHeader, Section, Setting } from "../ui";
 
@@ -32,6 +32,35 @@ export function SettingsPage() {
   );
 }
 
+/** Renames in place: click the name, type, press Enter or click away. */
+function ChannelNameInput({ channel, onSaved }: { channel: Channel; onSaved: () => void }) {
+  const [name, setName] = useState(channel.name);
+  async function save() {
+    const next = name.trim();
+    if (next === channel.name) return setName(next);
+    try {
+      await api("PUT", `/channels/${channel.id}`, { name: next });
+      onSaved();
+    } catch (err) {
+      setName(channel.name);
+      toast((err as Error).message, { tone: "danger" });
+    }
+  }
+  return (
+    <input
+      className="pb-inline-name"
+      value={name}
+      placeholder={names[channel.kind]}
+      aria-label={`Name for ${channelName(channel)}`}
+      title="Rename"
+      maxLength={40}
+      onChange={(e) => setName(e.target.value)}
+      onBlur={save}
+      onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") { setName(channel.name); e.currentTarget.blur(); } }}
+    />
+  );
+}
+
 function AlertsSection() {
   const { data: channels, error, reload } = useApi<Channel[]>("/channels", 0);
   const [adding, setAdding] = useState(false);
@@ -43,9 +72,9 @@ function AlertsSection() {
     setTesting(c.id);
     try {
       await api("POST", `/channels/${c.id}/test`);
-      toast(`Test sent to ${names[c.kind]}. Check that it arrived.`, { tone: "success" });
+      toast(`Test sent to ${channelName(c)}. Check that it arrived.`, { tone: "success" });
     } catch (err) {
-      toast(`${names[c.kind]} refused the test: ${(err as Error).message}`, { tone: "danger", duration: 8000 });
+      toast(`${channelName(c)} refused the test: ${(err as Error).message}`, { tone: "danger", duration: 8000 });
     } finally {
       setTesting(undefined);
     }
@@ -76,12 +105,12 @@ function AlertsSection() {
             <div key={c.id} className="pb-setting">
               <span className="pb-channel-icon"><ChannelMark kind={c.kind} size={18} /></span>
               <div className="pb-setting-text">
-                <b>{names[c.kind]}</b>
+                <ChannelNameInput channel={c} onSaved={reload} />
                 <span>{shown(c)}</span>
               </div>
               <div className="pb-setting-control">
                 <Button size="sm" variant="ghost" disabled={testing === c.id} onClick={() => test(c)}>{testing === c.id ? "Sending…" : "Send test"}</Button>
-                <IconButton size="sm" aria-label={`Remove ${names[c.kind]} channel`} onClick={() => setRemoving(c)}><TrashIcon size={14} /></IconButton>
+                <IconButton size="sm" aria-label={`Remove ${channelName(c)}`} onClick={() => setRemoving(c)}><TrashIcon size={14} /></IconButton>
               </div>
             </div>
           ))}
@@ -95,7 +124,7 @@ function AlertsSection() {
         open={adding}
         start={start ?? "email"}
         onClose={() => setAdding(false)}
-        onSaved={(c) => { reload(); toast(`${names[c.kind]} added. Send a test to make sure it arrives.`, { tone: "success" }); }}
+        onSaved={(c) => { reload(); toast(`${channelName(c)} added. Send a test to make sure it arrives.`, { tone: "success" }); }}
       />
       <Confirm
         open={!!removing}
