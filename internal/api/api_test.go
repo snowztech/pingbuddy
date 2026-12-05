@@ -412,6 +412,19 @@ func TestStatusPages(t *testing.T) {
 		t.Fatalf("incidents %+v, want one still going and one that lasted two hours", in)
 	}
 
+	resp, err = anon.http.Get(c.base + "/api/status/acme-status/badge.svg")
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, _ = io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.Header.Get("Content-Type") != "image/svg+xml" || !strings.Contains(string(raw), ">1 down<") {
+		t.Fatalf("badge: %s %s, want an SVG saying 1 down", resp.Header.Get("Content-Type"), raw)
+	}
+	if code := anon.do("GET", "/api/status/nope/badge.svg", nil, nil); code != 404 {
+		t.Fatalf("badge of a missing page: got %d, want 404", code)
+	}
+
 	if code := anon.do("GET", "/api/status", nil, &page); code != 200 || page.Title != "Acme Status!" {
 		t.Fatalf("plain /status: %d %q, want the first page", code, page.Title)
 	}

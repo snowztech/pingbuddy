@@ -63,6 +63,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/password-reset/confirm", s.confirmReset)
 	mux.HandleFunc("GET /api/status", s.statusPage)
 	mux.HandleFunc("GET /api/status/{slug}", s.statusPage)
+	mux.HandleFunc("GET /api/status/badge.svg", s.statusBadge)
+	mux.HandleFunc("GET /api/status/{slug}/badge.svg", s.statusBadge)
 
 	auth := func(pattern string, h http.HandlerFunc) { mux.Handle(pattern, s.requireUser(h)) }
 	auth("GET /api/me", s.me)

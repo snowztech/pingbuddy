@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { ActivityIcon, ArrowUpRightIcon, Button, CheckIcon, ChevronDownIcon, ChevronRightIcon, EyeIcon, Field, IconButton, Input, LayersIcon, CloudIcon, Select, Textarea, XIcon } from "@snowztech/ui";
+import { ActivityIcon, ArrowUpRightIcon, Button, CheckIcon, ChevronDownIcon, ChevronRightIcon, CodeIcon, EyeIcon, Field, IconButton, Input, LayersIcon, CloudIcon, Select, Textarea, XIcon } from "@snowztech/ui";
 import { CopyButton, Menu, toast } from "@snowztech/ui/client";
 import { api, ApiError, statusPageURL, useApi, type Monitor, type StatusPageConfig } from "../api";
 import { monitorName, siteName, withScheme } from "../format";
 import { Link, navigate } from "../router";
 import { Confirm, Dots, Loading, LoadError, PageHeader, Section, SiteIcon } from "../ui";
 
+const badge = (p: StatusPageConfig) => (p.domain ? `https://${p.domain}/api/status/badge.svg` : `${location.origin}/api/status/${p.slug}/badge.svg`);
 const address = (p: StatusPageConfig) => p.domain || `/status/${p.slug}`;
 
 export function StatusPagesPage() {
@@ -261,6 +262,7 @@ export function StatusPageEditor({ id }: { id: string }) {
           </div>
         </Section>
 
+        {page && <ReadmeBadge page={page} />}
       </div>
 
       <div className="pb-editor-foot">
@@ -282,6 +284,19 @@ export function StatusPageEditor({ id }: { id: string }) {
         Its link stops working. Your monitors and their history stay.
       </Confirm>
     </form>
+  );
+}
+
+/** A badge for a README that shows the page's status and links to it. */
+function ReadmeBadge({ page }: { page: StatusPageConfig }) {
+  const markdown = `[![status](${badge(page)})](${statusPageURL(page)})`;
+  return (
+    <Section icon={<CodeIcon size={16} />} title="README badge" text="Shows the page's status in a README and links to it.">
+      <div className="pb-card pb-card-form">
+        <img className="pb-badge-preview" src={`/api/status/${page.slug}/badge.svg`} alt="Status badge" />
+        <div className="pb-code"><code>{markdown}</code><CopyButton value={markdown} size={14} /></div>
+      </div>
+    </Section>
   );
 }
 
