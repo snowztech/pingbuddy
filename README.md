@@ -60,20 +60,19 @@ It runs as a single Go binary with the dashboard built in. Data lives in one SQL
 
 You need a Linux server, like a small VPS, and a domain or subdomain for PingBuddy, like `pingbuddy.example.com`.
 
-1. **Point the domain at the server.** Where you manage the domain, add an `A` record: name `pingbuddy`, value your server's IP address.
-2. **Open ports 80 and 443.** With `ufw`: `sudo ufw allow 80,443/tcp`. Some hosts also have a firewall in their control panel.
-3. **Install it** on the server:
+1. **Point the domain at the server.** Where you manage the domain, add an `A` record: name `pingbuddy`, value your server's IP address. That's the address you SSH into, also shown in your host's dashboard.
+2. **Install it** on the server:
 
    ```sh
    curl -fsSL https://raw.githubusercontent.com/snowztech/pingbuddy/main/install.sh | DOMAIN=pingbuddy.example.com sh
    ```
 
    It runs PingBuddy as a service that starts on boot, and prints a **setup code**.
-4. **Create your account.** Open `https://pingbuddy.example.com` and enter the setup code. The very first visit takes a few seconds while PingBuddy gets its HTTPS certificate from Let's Encrypt.
-5. **Add an alert channel** under Settings → Alerts, and press **Test**.
-6. **Watch your sites** on Monitors, and add your cron jobs under Jobs. [Using it](#using-it) has the details.
+3. **Create your account.** Open `https://pingbuddy.example.com` and enter the setup code. The very first visit takes a few seconds while PingBuddy gets its HTTPS certificate from Let's Encrypt.
+4. **Add an alert channel** under Settings → Alerts, and press **Test**.
+5. **Watch your sites** on Monitors, and add your cron jobs under Jobs. [Using it](#using-it) has the details.
 
-The setup code is there so nobody who finds your server before you can claim it. It's also in PingBuddy's log: `journalctl -u pingbuddy`.
+The setup code keeps anyone who finds your server first from claiming it.
 
 ### Other ways to install
 
@@ -84,7 +83,10 @@ curl -O https://raw.githubusercontent.com/snowztech/pingbuddy/main/compose.yaml
 docker compose up -d
 ```
 
-Open `http://your-server:8080`. The setup code is in `docker compose logs pingbuddy`. For HTTPS on your own domain, put `DOMAIN=pingbuddy.example.com` in an `.env` file next to `compose.yaml` and switch its ports to `80:80` and `443:443`. In Coolify or Dokploy, set the domain in their dashboard instead and leave `DOMAIN` out: they handle HTTPS and send traffic to port 8080.
+Open `http://your-server:8080`. The setup code is in `docker compose logs pingbuddy`.
+
+- **Your own domain:** put `DOMAIN=pingbuddy.example.com` in an `.env` file next to `compose.yaml`, and switch its ports to `80:80` and `443:443`.
+- **Coolify or Dokploy:** set the domain in their dashboard and leave `DOMAIN` out. They handle HTTPS.
 
 **Docker:**
 
@@ -194,8 +196,8 @@ Everything PingBuddy knows is in one SQLite file, `pingbuddy.db` in `DATA_DIR`. 
 
 ## If something's off
 
-- **The page doesn't open.** Check the DNS record shows your server's IP (`dig +short pingbuddy.example.com`) and that the firewall lets ports 80 and 443 in, or 8080 without a domain.
-- **The browser says the connection isn't secure.** PingBuddy gets its certificate on the first visit, which needs the DNS record in place and port 80 open. Its log says what went wrong. Let's Encrypt allows 5 failed tries per hour, so fix the cause before trying again.
+- **The page doesn't open.** Check the DNS record points at your server's IP; a new record can take a few minutes. Then check a firewall isn't blocking ports 80 and 443 (8080 without a domain). With `ufw`: `sudo ufw allow 80,443/tcp`. Some hosts also have a firewall in their dashboard.
+- **The browser says the connection isn't secure.** PingBuddy gets its certificate on the first visit, which needs the DNS record in place and port 80 open. Its log says what went wrong. Fix that first: Let's Encrypt only allows a few failed tries per hour.
 - **"port 80 is already in use".** Another proxy runs on the server. Leave `DOMAIN` out and put PingBuddy [behind that proxy](#behind-a-proxy-you-already-run).
 - **No alerts arrive.** Press **Test** on the channel in Settings. A failed send also shows in the log.
 - **Lost the setup code.** It's in the log. Restarting PingBuddy prints a new one.
