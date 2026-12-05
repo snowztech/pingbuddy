@@ -1,34 +1,47 @@
 package reason
 
 import (
-	"context"
+	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"testing"
 	"time"
 )
 
 func TestOf(t *testing.T) {
-	slow := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { time.Sleep(200 * time.Millisecond) }))
+	slow := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { time.Sleep(time.Second) }))
 	defer slow.Close()
-	bad := httptest.NewTLSServer(http.NotFoundHandler())
-	defer bad.Close()
+	untrusted := httptest.NewTLSServer(http.NotFoundHandler())
+	defer untrusted.Close()
 
-	cases := map[string]string{
-		"http://127.0.0.1:1":  "connection refused",
-		"http://nope.invalid": "domain not found",
-		slow.URL:              "timed out",
-		bad.URL:               "TLS certificate isn't trusted",
+	// Only the slow server gets a short timeout; the others need room on a busy CI runner.
+	cases := []struct {
+		target  string
+		timeout time.Duration
+		want    string
+	}{
+		{"http://127.0.0.1:1", 5 * time.Second, "connection refused"},
+		{slow.URL, 100 * time.Millisecond, "timed out"},
+		{untrusted.URL, 5 * time.Second, "TLS certificate isn't trusted"},
 	}
-	client := &http.Client{Timeout: 50 * time.Millisecond}
-	for target, want := range cases {
-		req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, target, nil)
-		_, err := client.Do(req)
+	for _, c := range cases {
+		_, err := (&http.Client{Timeout: c.timeout}).Get(c.target)
 		if err == nil {
-			t.Fatalf("%s: no error", target)
+			t.Fatalf("%s: no error", c.target)
 		}
-		if got := Of(err); got != want {
-			t.Errorf("%s: got %q, want %q (from %v)", target, got, want, err)
+		if got := Of(err); got != c.want {
+			t.Errorf("%s: got %q, want %q (from %v)", c.target, got, c.want, err)
 		}
+	}
+
+	// Built by hand, so the test doesn't depend on the machine's resolver.
+	notFound := &url.Error{Op: "Get", URL: "http://nope.invalid", Err: &net.OpError{Op: "dial", Err: &net.DNSError{Err: "no such host", Name: "nope.invalid", IsNotFound: true}}}
+	if got := Of(notFound); got != "domain not found" {
+		t.Errorf("unknown domain: got %q", got)
+	}
+	if got := Of(fmt.Errorf("status 500")); got != "status 500" {
+		t.Errorf("plain error: got %q", got)
 	}
 }
