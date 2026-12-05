@@ -4,6 +4,7 @@ package jobs
 import (
 	"context"
 	"fmt"
+	"github.com/snowztech/pingbuddy/internal/reason"
 	"io"
 	"log"
 	"net/http"
@@ -104,7 +105,7 @@ func (r *Runner) run(ctx context.Context, job store.Job) store.JobRun {
 	resp, err := r.client.Do(req)
 	run.ResponseMS = time.Since(run.At).Milliseconds()
 	if err != nil {
-		run.Error = err.Error()
+		run.Error = reason.Of(err)
 		return run
 	}
 	io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<20))

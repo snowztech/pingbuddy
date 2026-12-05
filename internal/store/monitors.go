@@ -3,6 +3,8 @@ package store
 import (
 	"context"
 	"database/sql"
+	"strconv"
+	"strings"
 	"time"
 )
 
@@ -19,6 +21,8 @@ type Monitor struct {
 	ExpectStatus    int       `json:"expect_status"` // the only status that counts as up, like 200. Zero keeps the default set
 	ExpectBody      string    `json:"expect_body"`   // text the page must contain to count as up, like "ok"
 	Paused          bool      `json:"paused"`
+	AlertAll        bool      `json:"alert_all"` // alert every channel, including ones added later
+	Channels        []int64   `json:"channels"`  // the channels it alerts when AlertAll is off
 	Status          string    `json:"status"`
 	NextCheck       time.Time `json:"next_check"`
 
@@ -43,13 +47,41 @@ type Check struct {
 }
 
 func (s *Store) AddMonitor(ctx context.Context, m Monitor) (int64, error) {
-	res, err := s.db.ExecContext(ctx,
-		`INSERT INTO monitors (url, interval_minutes, expect_status, expect_body, paused, next_check) VALUES (?, ?, ?, ?, ?, unixepoch())`,
-		m.URL, m.IntervalMinutes, m.ExpectStatus, m.ExpectBody, m.Paused)
+	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return 0, err
 	}
-	return res.LastInsertId()
+	defer tx.Rollback()
+	res, err := tx.ExecContext(ctx,
+		`INSERT INTO monitors (url, interval_minutes, expect_status, expect_body, paused, alert_all, next_check) VALUES (?, ?, ?, ?, ?, ?, unixepoch())`,
+		m.URL, m.IntervalMinutes, m.ExpectStatus, m.ExpectBody, m.Paused, m.AlertAll)
+	if err != nil {
+		return 0, err
+	}
+	id, err := res.LastInsertId()
+	if err != nil {
+		return 0, err
+	}
+	if err := setChannels(ctx, tx, id, m.Channels); err != nil {
+		return 0, err
+	}
+	return id, tx.Commit()
+}
+
+// setChannels replaces the channels a monitor picked. Ids of channels that
+// don't exist are skipped.
+func setChannels(ctx context.Context, tx *sql.Tx, monitorID int64, channels []int64) error {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM monitor_channels WHERE monitor_id = ?`, monitorID); err != nil {
+		return err
+	}
+	for _, c := range channels {
+		if _, err := tx.ExecContext(ctx,
+			`INSERT OR IGNORE INTO monitor_channels (monitor_id, channel_id) SELECT ?, id FROM channels WHERE id = ?`,
+			monitorID, c); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // ClaimDueMonitors returns the monitors whose check is due and moves their next
@@ -120,6 +152,7 @@ func (s *Store) monitors(ctx context.Context, now time.Time, id int64) ([]Monito
 	day, week, month := now.Add(-24*time.Hour).Unix(), now.Add(-7*24*time.Hour).Unix(), now.Add(-30*24*time.Hour).Unix()
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT m.id, m.url, m.interval_minutes, m.expect_status, m.expect_body, m.paused, m.status, m.next_check,
+		       m.alert_all, (SELECT group_concat(channel_id) FROM monitor_channels WHERE monitor_id = m.id),
 		       l.at, l.up, l.response_ms, l.error,
 		       (SELECT avg(up) * 100 FROM checks WHERE monitor_id = m.id AND at >= ?1),
 		       (SELECT avg(up) * 100 FROM checks WHERE monitor_id = m.id AND at >= ?2),
@@ -141,11 +174,19 @@ func (s *Store) monitors(ctx context.Context, now time.Time, id int64) ([]Monito
 		var up sql.NullBool
 		var lastErr sql.NullString
 		var d, w, mo sql.NullFloat64
+		var channels sql.NullString
 		if err := rows.Scan(&m.ID, &m.URL, &m.IntervalMinutes, &m.ExpectStatus, &m.ExpectBody, &m.Paused, &m.Status, &next,
+			&m.AlertAll, &channels,
 			&at, &up, &responseMS, &lastErr, &d, &w, &mo); err != nil {
 			return nil, err
 		}
 		m.NextCheck = time.Unix(next, 0)
+		m.Channels = []int64{}
+		for _, id := range strings.Split(channels.String, ",") {
+			if n, err := strconv.ParseInt(id, 10, 64); err == nil {
+				m.Channels = append(m.Channels, n)
+			}
+		}
 		if at.Valid {
 			m.LastCheck = &Check{MonitorID: m.ID, At: time.Unix(at.Int64, 0), Up: up.Bool, ResponseMS: responseMS.Int64, Error: lastErr.String}
 		}
@@ -158,13 +199,24 @@ func (s *Store) monitors(ctx context.Context, now time.Time, id int64) ([]Monito
 // UpdateMonitor saves the settings of a monitor and checks it again soon.
 // A new URL starts over as pending, so the first check of it doesn't alert.
 func (s *Store) UpdateMonitor(ctx context.Context, m Monitor) error {
-	res, err := s.db.ExecContext(ctx, `
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	res, err := tx.ExecContext(ctx, `
 		UPDATE monitors SET
 			status = CASE WHEN url = ?1 THEN status ELSE 'pending' END,
-			url = ?1, interval_minutes = ?2, expect_status = ?3, expect_body = ?4, paused = ?5, next_check = unixepoch()
-		WHERE id = ?6`,
-		m.URL, m.IntervalMinutes, m.ExpectStatus, m.ExpectBody, m.Paused, m.ID)
-	return oneRow(res, err)
+			url = ?1, interval_minutes = ?2, expect_status = ?3, expect_body = ?4, paused = ?5, alert_all = ?6, next_check = unixepoch()
+		WHERE id = ?7`,
+		m.URL, m.IntervalMinutes, m.ExpectStatus, m.ExpectBody, m.Paused, m.AlertAll, m.ID)
+	if err := oneRow(res, err); err != nil {
+		return err
+	}
+	if err := setChannels(ctx, tx, m.ID, m.Channels); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 func (s *Store) DeleteMonitor(ctx context.Context, id int64) error {
@@ -211,4 +263,37 @@ func oneRow(res sql.Result, err error) error {
 		err = ErrNotFound
 	}
 	return err
+}
+
+// Day sums up one day of checks, for the 90-day history bars.
+type Day struct {
+	Date   string  `json:"date"` // 2026-12-05, in UTC
+	Uptime float64 `json:"uptime"`
+	Checks int     `json:"checks"`
+	Down   int     `json:"down"`
+	AvgMS  int64   `json:"avg_ms"`
+}
+
+// Days returns one entry per day that has checks, oldest first.
+// ponytail: days are UTC, so a bar can split someone's evening in two. Pass
+// the browser's offset in if anyone notices.
+func (s *Store) Days(ctx context.Context, monitorID int64, since time.Time) ([]Day, error) {
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT date(at, 'unixepoch') AS d, avg(up) * 100, count(*), count(*) - sum(up), CAST(avg(response_ms) AS INTEGER)
+		FROM checks WHERE monitor_id = ? AND at >= ?
+		GROUP BY d ORDER BY d`, monitorID, since.Unix())
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	list := []Day{}
+	for rows.Next() {
+		var d Day
+		if err := rows.Scan(&d.Date, &d.Uptime, &d.Checks, &d.Down, &d.AvgMS); err != nil {
+			return nil, err
+		}
+		list = append(list, d)
+	}
+	return list, rows.Err()
 }

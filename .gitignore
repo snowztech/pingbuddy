@@ -5,3 +5,7 @@ data/
 .env
 .DS_Store
 .claude/settings.local.json
+web/node_modules/
+# Built by `make web`. The empty .gitkeep lets go:embed compile before that.
+web/dist/*
+!web/dist/.gitkeep

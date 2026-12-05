@@ -18,11 +18,12 @@ import (
 )
 
 type Alert struct {
-	URL   string // what went down or came back
-	Up    bool
-	Error string // why the check failed, empty when it's back up
-	At    time.Time
-	Test  bool // sent from the dashboard to try a channel
+	MonitorID int64  // which monitor, to pick its channels
+	URL       string // what went down or came back
+	Up        bool
+	Error     string // why the check failed, empty when it's back up
+	At        time.Time
+	Test      bool // sent from the dashboard to try a channel
 }
 
 func (a Alert) Title() string {

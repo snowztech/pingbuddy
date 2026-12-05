@@ -17,6 +17,7 @@ import (
 	"github.com/snowztech/pingbuddy/internal/monitor"
 	"github.com/snowztech/pingbuddy/internal/notify"
 	"github.com/snowztech/pingbuddy/internal/store"
+	"github.com/snowztech/pingbuddy/web"
 )
 
 // Set at build time with -ldflags "-X main.version=v1.2.3".
@@ -56,7 +57,7 @@ func run() error {
 	wg.Go(func() { monitor.New(db, alerter(db, smtp), userAgent).Run(ctx) })
 	wg.Go(func() { jobs.New(db, userAgent).Run(ctx) })
 
-	srv := &http.Server{Addr: ":" + envOr("PORT", "8080"), Handler: api.New(db, smtp).Handler()}
+	srv := &http.Server{Addr: ":" + envOr("PORT", "8080"), Handler: routes(api.New(db, smtp).Handler())}
 	go func() {
 		<-ctx.Done()
 		shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -74,11 +75,11 @@ func run() error {
 	return err
 }
 
-// alerter sends an alert to every channel. One failing channel doesn't stop the others.
+// alerter sends an alert to the monitor's channels. One failing channel doesn't stop the others.
 func alerter(db *store.Store, smtp notify.SMTP) func(context.Context, notify.Alert) {
 	return func(ctx context.Context, a notify.Alert) {
 		log.Printf("alert: %s", a.Title())
-		channels, err := db.Channels(ctx)
+		channels, err := db.AlertChannels(ctx, a.MonitorID)
 		if err != nil {
 			log.Printf("alert: %v", err)
 			return
@@ -100,4 +101,13 @@ func envOr(key, fallback string) string {
 		return v
 	}
 	return fallback
+}
+
+// routes sends /api and /healthz to the API and everything else to the dashboard.
+func routes(apiHandler http.Handler) http.Handler {
+	mux := http.NewServeMux()
+	mux.Handle("/api/", apiHandler)
+	mux.Handle("/healthz", apiHandler)
+	mux.Handle("/", web.Handler())
+	return mux
 }

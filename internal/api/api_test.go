@@ -162,6 +162,18 @@ func TestMonitors(t *testing.T) {
 	if code := c.do("GET", "/api/monitors/1/checks?days=90", nil, &checks); code != 200 || len(checks) != 2 {
 		t.Fatalf("checks: got %d with %d checks, want 2", code, len(checks))
 	}
+	// Yesterday's check lands on its own day; today's two share one at 50%.
+	db.RecordCheck(t.Context(), store.Check{MonitorID: m.ID, At: time.Now().Add(-24 * time.Hour), Up: true, ResponseMS: 100})
+	var days []store.Day
+	if code := c.do("GET", "/api/monitors/1/days", nil, &days); code != 200 || len(days) != 2 {
+		t.Fatalf("days: got %d with %+v, want 2 days", code, days)
+	}
+	if today := days[1]; today.Uptime != 50 || today.Checks != 2 || today.Down != 1 {
+		t.Fatalf("today %+v, want 2 checks, 1 down, 50%%", today)
+	}
+	if code := c.do("GET", "/api/monitors/1/days?days=91", nil, nil); code != 400 {
+		t.Fatalf("days=91: got %d, want 400", code)
+	}
 
 	var updated store.Monitor
 	c.do("PUT", "/api/monitors/1", map[string]any{"url": "https://example.com/other", "interval_minutes": 1, "paused": true}, &updated)

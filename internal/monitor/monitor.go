@@ -5,7 +5,9 @@ package monitor
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
+	"github.com/snowztech/pingbuddy/internal/reason"
 	"io"
 	"log"
 	"net/http"
@@ -91,7 +93,7 @@ func (m *Monitor) checkAndRecord(ctx context.Context, mon store.Monitor) {
 	if mon.Status == store.StatusPending || mon.Status == statusOf(up) {
 		return
 	}
-	m.alert(ctx, notify.Alert{URL: mon.URL, Up: up, Error: c.Error, At: c.At})
+	m.alert(ctx, notify.Alert{MonitorID: mon.ID, URL: mon.URL, Up: up, Error: c.Error, At: c.At})
 }
 
 // check tries a monitor a few times before calling it down, so one dropped
@@ -118,7 +120,7 @@ func (m *Monitor) check(ctx context.Context, mon store.Monitor) (bool, time.Dura
 		resp, err := m.client.Do(req)
 		elapsed = time.Since(start)
 		if err != nil {
-			lastErr = err
+			lastErr = errors.New(reason.Of(err))
 			continue
 		}
 		var body []byte

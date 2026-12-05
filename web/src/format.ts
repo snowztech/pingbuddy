@@ -1,0 +1,105 @@
+import type { Monitor } from "./api";
+
+/** example.com/health, without the scheme and without a lone slash. */
+export function siteName(url: string) {
+  try {
+    const u = new URL(url);
+    const path = u.pathname === "/" ? "" : u.pathname;
+    return u.host + path + u.search;
+  } catch {
+    return url;
+  }
+}
+
+const rtf = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
+const steps: [Intl.RelativeTimeFormatUnit, number][] = [
+  ["day", 86_400],
+  ["hour", 3_600],
+  ["minute", 60],
+];
+
+/** "3 minutes ago", "in 2 hours", "just now". */
+export function relative(iso: string | Date) {
+  const secs = (new Date(iso).getTime() - Date.now()) / 1000;
+  if (Math.abs(secs) < 45) return secs < 0 ? "just now" : "in a few seconds";
+  for (const [unit, size] of steps) {
+    if (Math.abs(secs) >= size || unit === "minute") return rtf.format(Math.round(secs / size), unit);
+  }
+  return "";
+}
+
+export function time(iso: string) {
+  return new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+
+export function dateTime(iso: string) {
+  return new Date(iso).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+}
+
+export function ms(n: number) {
+  return n < 1000 ? `${n} ms` : `${(n / 1000).toFixed(1)} s`;
+}
+
+/** 100%, 99.98%, or a dash when there are no checks yet. */
+export function percent(n: number | null | undefined) {
+  if (n == null) return "–";
+  if (n >= 99.995) return "100%";
+  return `${n.toFixed(2)}%`;
+}
+
+export type State = "up" | "down" | "paused" | "pending";
+
+export function monitorState(m: Monitor): State {
+  return m.paused ? "paused" : m.status;
+}
+
+export const stateLabel: Record<State, string> = {
+  up: "Up",
+  down: "Down",
+  paused: "Paused",
+  pending: "Waiting for first check",
+};
+
+export const stateColor: Record<State, string> = {
+  up: "var(--sn-success)",
+  down: "var(--sn-danger)",
+  paused: "var(--sn-fg-faint)",
+  pending: "var(--sn-fg-faint)",
+};
+
+export const intervals = [
+  { value: 1, short: "minute" },
+  { value: 5, short: "5 minutes" },
+  { value: 15, short: "15 minutes" },
+  { value: 30, short: "30 minutes" },
+  { value: 60, short: "hour" },
+  { value: 1440, short: "day" },
+];
+
+/** "every 5 minutes", "every hour", "every day". */
+export function every(minutes: number) {
+  const known = intervals.find((i) => i.value === minutes);
+  return `every ${known ? known.short : `${minutes} minutes`}`;
+}
+
+/** Slow answers get a warning color, so they stand out before they turn into outages. */
+export const slow = (n: number) => n >= 1000;
+
+export const schedules = [
+  { value: "* * * * *", label: "Every minute" },
+  { value: "*/5 * * * *", label: "Every 5 minutes" },
+  { value: "*/15 * * * *", label: "Every 15 minutes" },
+  { value: "0 * * * *", label: "Every hour" },
+  { value: "0 0 * * *", label: "Every day at midnight" },
+  { value: "0 0 * * 1", label: "Every Monday at midnight" },
+];
+
+export function scheduleLabel(cron: string) {
+  return schedules.find((s) => s.value === cron)?.label ?? cron;
+}
+
+/** Adds https:// when someone types a bare domain, the way a browser would. */
+export function withScheme(url: string) {
+  const u = url.trim();
+  return u && !/^https?:\/\//i.test(u) ? `https://${u}` : u;
+}
