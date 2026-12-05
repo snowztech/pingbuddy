@@ -1,7 +1,7 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
-import { Button, DiscordLogo, Field, Input, MailIcon, Select, SlackLogo, Switch, Textarea, WebhookIcon } from "@snowztech/ui";
+import { ArrowUpRightIcon, Button, DiscordLogo, Field, Input, MailIcon, Select, SlackLogo, Switch, Textarea, WebhookIcon } from "@snowztech/ui";
 import { Dialog, Segmented, toast } from "@snowztech/ui/client";
-import { api, useApi, type Channel, type ChannelKind, type EmailSetup, type Job, type Monitor, type StatusPageConfig } from "./api";
+import { api, statusPageURL, useApi, type Channel, type ChannelKind, type EmailSetup, type Job, type Monitor, type StatusPageConfig } from "./api";
 import { graces, intervals, schedules, withScheme } from "./format";
 import { navigate } from "./router";
 
@@ -465,12 +465,18 @@ export function MonitorPagesDialog({ open, monitor, onClose }: { open: boolean; 
         {pages?.length === 0 && <p className="pb-muted">No status pages yet. Start one with this monitor on it.</p>}
         {pages && pages.length > 0 && (
           <div className="pb-choices">
-            {pages.map((p) => (
+            {pages.map((p) => {
+              const on = p.monitors.some((m) => m.monitor_id === monitor.id);
+              return (
               <label key={p.id} className="pb-choice">
-                <span>{p.title}</span>
-                <Switch checked={p.monitors.some((m) => m.monitor_id === monitor.id)} onChange={(e) => toggle(p, e.target.checked)} aria-label={p.title} />
+                <span>
+                  {p.title}
+                  {on && <a className="pb-link pb-choice-link" href={statusPageURL(p)} target="_blank" rel="noopener" aria-label={`Open ${p.title}`}><ArrowUpRightIcon size={12} /></a>}
+                </span>
+                <Switch checked={on} onChange={(e) => toggle(p, e.target.checked)} aria-label={p.title} />
               </label>
-            ))}
+              );
+            })}
           </div>
         )}
       </Dialog>

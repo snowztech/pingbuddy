@@ -1,12 +1,11 @@
 import { useEffect, useState } from "react";
 import { ActivityIcon, ArrowUpRightIcon, Button, CheckIcon, ChevronDownIcon, ChevronRightIcon, EyeIcon, Field, IconButton, Input, LayersIcon, CloudIcon, Select, Textarea, XIcon } from "@snowztech/ui";
 import { CopyButton, Menu, toast } from "@snowztech/ui/client";
-import { api, ApiError, useApi, type Monitor, type StatusPageConfig } from "../api";
+import { api, ApiError, statusPageURL, useApi, type Monitor, type StatusPageConfig } from "../api";
 import { siteName, withScheme } from "../format";
 import { Link, navigate } from "../router";
 import { Confirm, Dots, Loading, LoadError, PageHeader, Section, SiteIcon } from "../ui";
 
-const link = (p: StatusPageConfig) => (p.domain ? `https://${p.domain}` : `${location.origin}/status/${p.slug}`);
 const address = (p: StatusPageConfig) => p.domain || `/status/${p.slug}`;
 
 export function StatusPagesPage() {
@@ -48,14 +47,14 @@ export function StatusPagesPage() {
                   <Link to={`/status-pages/${p.id}`} className="pb-row-title pb-stretch">{p.title}</Link>
                   <span className="pb-row-sub">{address(p)} · {s.text}</span>
                 </span>
-                <a className="sn-icon-btn sn-icon-btn--sm pb-above" href={link(p)} target="_blank" rel="noopener" aria-label={`Open ${p.title}`} title="Open page">
+                <a className="sn-icon-btn sn-icon-btn--sm pb-above" href={statusPageURL(p)} target="_blank" rel="noopener" aria-label={`Open ${p.title}`} title="Open page">
                   <ArrowUpRightIcon size={15} />
                 </a>
                 <span className="pb-above">
                   <Menu
                     trigger={<IconButton size="sm" aria-label={`More for ${p.title}`}><Dots /></IconButton>}
                     items={[
-                      { label: "Copy link", onSelect: () => { navigator.clipboard.writeText(link(p)); toast("Link copied"); } },
+                      { label: "Copy link", onSelect: () => { navigator.clipboard.writeText(statusPageURL(p)); toast("Link copied"); } },
                       { label: "Edit", onSelect: () => navigate(`/status-pages/${p.id}`) },
                       "separator",
                       { label: "Delete", danger: true, onSelect: () => setRemoving(p) },
@@ -166,7 +165,7 @@ export function StatusPageEditor({ id }: { id: string }) {
   const actions = (
     <>
       {page && (
-        <Button href={link(page)} target="_blank" rel="noopener">
+        <Button href={statusPageURL(page)} target="_blank" rel="noopener">
           View page <ArrowUpRightIcon size={14} />
         </Button>
       )}
@@ -178,7 +177,7 @@ export function StatusPageEditor({ id }: { id: string }) {
     <form onSubmit={save} className="pb-editor">
       <Link to="/status-pages" className="pb-back">← Status pages</Link>
       <PageHeader title={isNew ? "New status page" : page!.title} action={actions}>
-        {isNew ? "Pick what it shows, then share the link." : <>Live at <a className="pb-link" href={link(page!)} target="_blank" rel="noopener">{address(page!)}</a></>}
+        {isNew ? "Pick what it shows, then share the link." : <>Live at <a className="pb-link" href={statusPageURL(page!)} target="_blank" rel="noopener">{address(page!)}</a></>}
       </PageHeader>
       {problem && <p className="pb-form-error" role="alert">{problem}</p>}
 
