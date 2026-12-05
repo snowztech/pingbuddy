@@ -157,7 +157,7 @@ a.pb-row:focus-visible, .pb-stretch:focus-visible { outline: none; box-shadow: i
   line-height: 1;
 }
 /* Favicons are drawn for a light browser tab, so give them one in dark mode too. */
-.pb-site-icon:has(img) { padding: 0.2em; background: white; }
+.pb-site-icon:has(img) { border-color: transparent; background: white; }
 .pb-site-icon img { width: 100%; height: 100%; object-fit: contain; }
 .pb-channel-icon { display: grid; flex-shrink: 0; place-items: center; width: 36px; height: 36px; border: 1px solid var(--sn-border); border-radius: var(--sn-radius-control); background: var(--sn-bg-elev-2); color: var(--sn-fg); }
 .pb-kind { display: inline-flex; align-items: center; gap: var(--sn-s-2); }

@@ -112,10 +112,15 @@ func iconHref(page string) string {
 	return touch
 }
 
+// userAgent is what PingBuddy calls itself when it looks at a site. Some,
+// like Wikipedia, refuse Go's default.
+var userAgent = "PingBuddy (+https://github.com/snowztech/pingbuddy)"
+
 func get(ctx context.Context, u string) (*http.Response, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 	if err != nil {
 		return nil, err
 	}
+	req.Header.Set("User-Agent", userAgent)
 	return healthClient.Do(req)
 }

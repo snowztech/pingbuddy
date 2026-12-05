@@ -227,11 +227,7 @@ func firstHealthy(ctx context.Context, base string) string {
 	var wg sync.WaitGroup
 	for i, p := range healthPaths {
 		wg.Go(func() {
-			req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+p, nil)
-			if err != nil {
-				return
-			}
-			resp, err := healthClient.Do(req)
+			resp, err := get(ctx, base+p)
 			if err != nil {
 				return
 			}
