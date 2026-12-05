@@ -67,7 +67,7 @@ You need a Linux server, like a small VPS, and a domain or subdomain for PingBud
    curl -fsSL https://raw.githubusercontent.com/snowztech/pingbuddy/main/install.sh | DOMAIN=pingbuddy.example.com sh
    ```
 
-   It runs PingBuddy as a service that starts on boot, and prints a **setup code**.
+   It runs PingBuddy as a service that starts on boot, and prints a **setup code**. Other apps already on the server? It notices their proxy and tells you the one line to add to it.
 3. **Create your account.** Open `https://pingbuddy.example.com` and enter the setup code. The very first visit takes a few seconds while PingBuddy gets its HTTPS certificate from Let's Encrypt.
 4. **Add an alert channel** under Settings → Alerts, and press **Test**.
 5. **Watch your sites** on Monitors, and add your cron jobs under Jobs. [Using it](#using-it) has the details.
@@ -196,9 +196,11 @@ Everything PingBuddy knows is in one SQLite file, `pingbuddy.db` in `DATA_DIR`. 
 
 ## If something's off
 
-- **The page doesn't open.** Check the DNS record points at your server's IP; a new record can take a few minutes. Then check a firewall isn't blocking ports 80 and 443 (8080 without a domain). With `ufw`: `sudo ufw allow 80,443/tcp`. Some hosts also have a firewall in their dashboard.
+- **The page doesn't open.** Check the DNS record points at your server's IP. A new record can take a few minutes. Then check a firewall isn't blocking ports 80 and 443 (8080 without a domain). With `ufw`: `sudo ufw allow 80,443/tcp`. Some hosts also have a firewall in their dashboard.
 - **The browser says the connection isn't secure.** PingBuddy gets its certificate on the first visit, which needs the DNS record in place and port 80 open. Its log says what went wrong. Fix that first: Let's Encrypt only allows a few failed tries per hour.
-- **"port 80 is already in use".** Another proxy runs on the server. Leave `DOMAIN` out and put PingBuddy [behind that proxy](#behind-a-proxy-you-already-run).
+- **Using Cloudflare?** Set the record to **DNS only** (grey cloud). PingBuddy does HTTPS itself, and Cloudflare's proxy can block its certificate.
+- **The domain also has an `AAAA` record** that points somewhere else? Let's Encrypt tries IPv6 first. Remove it, or point it at this server too.
+- **"port 80 is already in use".** Another proxy runs on the server. With the install script, run it again: it sets PingBuddy up behind that proxy and says what to add. With Docker, leave `DOMAIN` out and put PingBuddy [behind that proxy](#behind-a-proxy-you-already-run).
 - **No alerts arrive.** Press **Test** on the channel in Settings. A failed send also shows in the log.
 - **Lost the setup code.** It's in the log. Restarting PingBuddy prints a new one.
 
