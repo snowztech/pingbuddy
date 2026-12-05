@@ -44,3 +44,10 @@ AI tools are welcome. You're responsible for what they write: read it, trim it a
 ## Where to start
 
 Issues labeled [good first issue](https://github.com/snowztech/pingbuddy/labels/good%20first%20issue) are small and well scoped. A new notification channel is a good first PR once the `Notifier` interface lands.
+
+## Releasing
+
+1. In a PR, rename **Unreleased** in `CHANGELOG.md` to the new version and date, like `## [0.2.0] - 2027-01-15`, and add a new empty **Unreleased** above it. Update the compare links at the bottom.
+2. Once it's merged, tag main: `git tag v0.2.0 && git push --tags`.
+
+The Release workflow builds the binaries and the Docker image, and publishes the release with that version's changelog section as its notes. A tag with a dash, like `v0.2.0-beta.1`, makes a prerelease that Settings and the install script don't offer.
