@@ -21,6 +21,7 @@ import (
 	"github.com/snowztech/pingbuddy/internal/jobs"
 	"github.com/snowztech/pingbuddy/internal/monitor"
 	"github.com/snowztech/pingbuddy/internal/notify"
+	"github.com/snowztech/pingbuddy/internal/reason"
 	"github.com/snowztech/pingbuddy/internal/store"
 	"github.com/snowztech/pingbuddy/web"
 )
@@ -230,7 +231,7 @@ func alerter(db *store.Store, mail func(context.Context) notify.Mail) func(conte
 				err = n.Send(ctx, a)
 			}
 			if err != nil {
-				log.Printf("alert: %s channel %d: %v", c.Kind, c.ID, err)
+				log.Printf("alert: %s channel %d: %s", c.Kind, c.ID, reason.Of(err)) // not err itself, its URL can hold the webhook token
 			}
 		}
 	}
