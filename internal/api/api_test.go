@@ -314,7 +314,10 @@ func TestStatusPages(t *testing.T) {
 	api, _ := db.AddMonitor(ctx, store.Monitor{URL: "https://api.example.com/health?token=secret", IntervalMinutes: 5, AlertAll: true})
 	site, _ := db.AddMonitor(ctx, store.Monitor{URL: "https://www.example.com", IntervalMinutes: 5, AlertAll: true})
 	db.AddMonitor(ctx, store.Monitor{URL: "https://internal.example", IntervalMinutes: 5, AlertAll: true})
-	db.RecordCheck(ctx, store.Check{MonitorID: api, At: time.Now(), Up: false, Error: "connection refused"})
+	hour := time.Now().Add(-5 * time.Hour)
+	for i, up := range []bool{true, false, false, true, true, false} {
+		db.RecordCheck(ctx, store.Check{MonitorID: api, At: hour.Add(time.Duration(i) * time.Hour), Up: up, Error: "connection refused"})
+	}
 
 	anon := newClient(t, c.base)
 	if code := anon.do("GET", "/api/status", nil, nil); code != 404 {
@@ -354,17 +357,24 @@ func TestStatusPages(t *testing.T) {
 	}
 	var page store.StatusPage
 	json.Unmarshal(raw, &page)
-	if page.Title != "Acme Status!" || len(page.Monitors) != 2 || page.Monitors[0].Name != "www.example.com" || page.Monitors[1].Name != "API" || page.Monitors[1].Status != "down" || len(page.Monitors[1].Days) != 1 {
+	if page.Title != "Acme Status!" || len(page.Monitors) != 2 || page.Monitors[0].Name != "www.example.com" || page.Monitors[1].Name != "API" || page.Monitors[1].Status != "down" {
 		t.Fatalf("status page %+v, want the site then API, in that order", page)
+	}
+
+	if in := page.Incidents; len(in) != 2 || in[0].End != nil || in[1].End == nil || in[1].End.Sub(in[1].Start) != 2*time.Hour || in[1].Name != "API" {
+		t.Fatalf("incidents %+v, want one still going and one that lasted two hours", in)
 	}
 
 	if code := anon.do("GET", "/api/status", nil, &page); code != 200 || page.Title != "Acme Status!" {
 		t.Fatalf("plain /status: %d %q, want the first page", code, page.Title)
 	}
-	if code := c.do("PUT", fmt.Sprintf("/api/status-pages/%d", solo.ID), map[string]any{"title": "API", "slug": "api"}, nil); code != 200 {
+	if code := c.do("PUT", fmt.Sprintf("/api/status-pages/%d", solo.ID), map[string]any{"title": "API", "logo_url": "javascript:alert(1)"}, nil); code != 400 {
+		t.Fatalf("script logo: got %d, want 400", code)
+	}
+	if code := c.do("PUT", fmt.Sprintf("/api/status-pages/%d", solo.ID), map[string]any{"title": "API", "slug": "api", "logo_url": "https://acme.com/logo.svg", "site_url": "https://acme.com"}, nil); code != 200 {
 		t.Fatalf("update: got %d", code)
 	}
-	if code := anon.do("GET", "/api/status/api", nil, &page); code != 200 || len(page.Monitors) != 0 {
+	if code := anon.do("GET", "/api/status/api", nil, &page); code != 200 || len(page.Monitors) != 0 || page.LogoURL != "https://acme.com/logo.svg" || page.SiteURL != "https://acme.com" {
 		t.Fatalf("after update: %d %+v, want the new address and no monitors", code, page)
 	}
 	if code := c.do("DELETE", fmt.Sprintf("/api/status-pages/%d", solo.ID), nil, nil); code != 204 {
