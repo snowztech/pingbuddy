@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -442,5 +443,27 @@ func TestChangePassword(t *testing.T) {
 	}
 	if code := newClient(t, c.base).do("POST", "/api/login", credentials{"me@example.com", "battery staple"}, nil); code != 200 {
 		t.Fatalf("login with the new password: got %d", code)
+	}
+}
+
+func TestResetPassword(t *testing.T) {
+	c, db := startServer(t)
+	if _, _, err := ResetPassword(context.Background(), db); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("before setup: err = %v, want ErrNotFound", err)
+	}
+	c.do("POST", "/api/setup", credentials{"me@example.com", "correct horse"}, nil)
+
+	email, password, err := ResetPassword(context.Background(), db)
+	if err != nil || email != "me@example.com" || len(password) < 20 {
+		t.Fatalf("reset: %q %q %v", email, password, err)
+	}
+	if code := c.do("GET", "/api/me", nil, nil); code != 401 {
+		t.Fatalf("old session after reset: got %d, want 401", code)
+	}
+	if code := c.do("POST", "/api/login", credentials{"me@example.com", "correct horse"}, nil); code != 401 {
+		t.Fatalf("old password: got %d, want 401", code)
+	}
+	if code := c.do("POST", "/api/login", credentials{"me@example.com", password}, nil); code != 200 {
+		t.Fatalf("new password: got %d, want 200", code)
 	}
 }

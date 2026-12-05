@@ -84,3 +84,25 @@ func (s *Store) SetPassword(ctx context.Context, userID int64, passwordHash, kee
 	}
 	return tx.Commit()
 }
+
+// ResetPassword gives the account a new password and ends every session. It
+// returns the account's email, or ErrNotFound before setup.
+func (s *Store) ResetPassword(ctx context.Context, passwordHash string) (string, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return "", err
+	}
+	defer tx.Rollback()
+	var email string
+	err = tx.QueryRowContext(ctx, `UPDATE users SET password_hash = ? WHERE id = (SELECT min(id) FROM users) RETURNING email`, passwordHash).Scan(&email)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	if err != nil {
+		return "", err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM sessions`); err != nil {
+		return "", err
+	}
+	return email, tx.Commit()
+}

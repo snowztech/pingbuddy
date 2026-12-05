@@ -40,6 +40,8 @@ Open `http://your-server:8080` and create your admin account. For your own domai
 
 Prefer no Docker? Download the binary for your platform from [Releases](https://github.com/snowztech/pingbuddy/releases) and run it under systemd.
 
+Forgot your password? Run `pingbuddy reset-password` on the server (`docker exec pingbuddy pingbuddy reset-password` with Docker). It prints a new one and signs out every browser.
+
 ## What it does
 
 - **Uptime checks.** HTTP(S) with an expected status and text. TCP ports and SSL expiry are coming soon.

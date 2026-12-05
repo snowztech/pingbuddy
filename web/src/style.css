@@ -490,3 +490,6 @@ a.pb-row:focus-visible, .pb-stretch:focus-visible { outline: none; box-shadow: i
 .pb-request > :focus { position: relative; z-index: 1; }
 .pb-row-title .pb-tag, .pb-tag-lg { margin-right: var(--sn-s-2); vertical-align: 0.15em; }
 .pb-tag-lg { font-size: var(--sn-text-sm); }
+
+.pb-auth-foot { margin: 0; font-size: var(--sn-text-sm); }
+.pb-auth-foot code { font-family: var(--sn-font-mono); font-size: 0.95em; white-space: nowrap; }

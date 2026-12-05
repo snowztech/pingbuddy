@@ -48,6 +48,11 @@ export function AuthPage({ setup, onDone }: { setup: boolean; onDone: (email: st
         <Button variant="primary" size="lg" type="submit" disabled={busy}>
           {busy ? "One moment…" : setup ? "Create account" : "Sign in"}
         </Button>
+        {!setup && (
+          <p className="pb-muted pb-auth-foot">
+            Forgot your password? Run <code>pingbuddy reset-password</code> on the server.
+          </p>
+        )}
       </form>
     </main>
   );
