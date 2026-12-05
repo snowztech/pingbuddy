@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strings"
 	"testing"
 	"time"
 )
@@ -25,6 +26,7 @@ func TestOf(t *testing.T) {
 		{"http://127.0.0.1:1", 5 * time.Second, "connection refused"},
 		{slow.URL, 100 * time.Millisecond, "timed out"},
 		{untrusted.URL, 5 * time.Second, "TLS certificate isn't trusted"},
+		{strings.Replace(slow.URL, "http://", "https://", 1), 5 * time.Second, "it answers plain HTTP, try http:// instead"},
 	}
 	for _, c := range cases {
 		_, err := (&http.Client{Timeout: c.timeout}).Get(c.target)

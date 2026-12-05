@@ -13,6 +13,9 @@ Notable changes to PingBuddy. The format follows [Keep a Changelog](https://keep
 
 ### Fixed
 
+- An address typed without http:// or https://, like localhost:3000, a private IP or a Docker service name, gets http:// instead of https://. Before, it showed as down.
+- A check that gets a plain HTTP answer on https:// now says so, instead of a TLS error.
+- Settings → Logs no longer fills up with TLS errors from bots scanning the server.
 - Site icons fill their box instead of sitting small inside a frame.
 - Sites that refuse unknown clients, like Wikipedia, now show their icon, and the 404 hint finds their health page.
 

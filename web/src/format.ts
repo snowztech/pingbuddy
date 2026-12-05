@@ -120,7 +120,20 @@ export function scheduleLabel(cron: string) {
 export function withScheme(url: string) {
   const u = url.trim();
   // Any scheme:// stays, so ftp://x reaches the server and gets a clear "http or https only".
-  return u && !/^[a-z][a-z0-9+.-]*:\/\//i.test(u) ? `https://${u}` : u;
+  if (!u || /^[a-z][a-z0-9+.-]*:\/\//i.test(u)) return u;
+  return `${isLocal(u) ? "http" : "https"}://${u}`;
+}
+
+// Services on the same machine or network, like localhost:3000, a private IP
+// or a Docker service name, rarely have HTTPS.
+function isLocal(address: string) {
+  if (address.startsWith("[")) return address.startsWith("[::1]");
+  const host = address.split(/[/:?#]/)[0].toLowerCase();
+  return (
+    !host.includes(".") ||
+    /\.(local|internal|lan)$/.test(host) ||
+    /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)[\d.]+$/.test(host)
+  );
 }
 
 /** 840 KB, 12.4 MB, 1.2 GB. */

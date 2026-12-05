@@ -9,6 +9,7 @@ import (
 	"errors"
 	"net"
 	"net/url"
+	"strings"
 	"syscall"
 )
 
@@ -19,6 +20,7 @@ func Of(err error) string {
 	var unknown x509.UnknownAuthorityError
 	var cert *tls.CertificateVerificationError
 	var timeout interface{ Timeout() bool }
+	var record tls.RecordHeaderError
 	switch {
 	case errors.Is(err, context.DeadlineExceeded), errors.As(err, &timeout) && timeout.Timeout():
 		return "timed out"
@@ -38,6 +40,9 @@ func Of(err error) string {
 		return "TLS certificate isn't trusted"
 	case errors.As(err, &cert):
 		return "invalid TLS certificate"
+	// net/http keeps its own error for this one unexported, so match its text.
+	case errors.As(err, &record), strings.Contains(err.Error(), "server gave HTTP response to HTTPS client"):
+		return "it answers plain HTTP, try http:// instead"
 	}
 	var u *url.Error
 	if errors.As(err, &u) {
