@@ -16,5 +16,6 @@ func (w Webhook) Send(ctx context.Context, a Alert) error {
 		"error":   a.Error,
 		"at":      a.At.UTC().Format("2006-01-02T15:04:05Z"),
 		"message": a.Title(),
+		"test":    a.Test,
 	})
 }

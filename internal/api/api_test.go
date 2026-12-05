@@ -1,0 +1,249 @@
+package api
+
+import (
+	"bytes"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/cookiejar"
+	"net/http/httptest"
+	"testing"
+	"time"
+
+	"github.com/snowztech/pingbuddy/internal/notify"
+	"github.com/snowztech/pingbuddy/internal/store"
+)
+
+type client struct {
+	t    *testing.T
+	base string
+	http *http.Client
+}
+
+// do sends a request and decodes the JSON answer into out, when out isn't nil.
+func (c client) do(method, path string, body any, out any) int {
+	c.t.Helper()
+	var r io.Reader
+	if body != nil {
+		b, _ := json.Marshal(body)
+		r = bytes.NewReader(b)
+	}
+	req, _ := http.NewRequest(method, c.base+path, r)
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := c.http.Do(req)
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if out != nil {
+		if err := json.NewDecoder(resp.Body).Decode(out); err != nil {
+			c.t.Fatalf("%s %s: decode: %v", method, path, err)
+		}
+	}
+	return resp.StatusCode
+}
+
+func newClient(t *testing.T, base string) client {
+	jar, _ := cookiejar.New(nil)
+	return client{t: t, base: base, http: &http.Client{Jar: jar}}
+}
+
+func startServer(t *testing.T) (client, *store.Store) {
+	t.Helper()
+	db, err := store.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	srv := httptest.NewServer(New(db, notify.SMTP{}).Handler())
+	t.Cleanup(srv.Close)
+	return newClient(t, srv.URL), db
+}
+
+func TestFirstRunSetupHappensOnce(t *testing.T) {
+	c, _ := startServer(t)
+
+	var setup map[string]bool
+	c.do("GET", "/api/setup", nil, &setup)
+	if !setup["needed"] {
+		t.Fatal("a new install needs setup")
+	}
+	if code := c.do("POST", "/api/setup", credentials{"Me@Example.com ", "short"}, nil); code != 400 {
+		t.Fatalf("short password: got %d, want 400", code)
+	}
+	if code := c.do("POST", "/api/setup", credentials{"Me@Example.com ", "correct horse"}, nil); code != 200 {
+		t.Fatalf("setup: got %d, want 200", code)
+	}
+	var me map[string]string
+	if code := c.do("GET", "/api/me", nil, &me); code != 200 || me["email"] != "me@example.com" {
+		t.Fatalf("after setup: got %d %v, want signed in as me@example.com", code, me)
+	}
+
+	stranger := newClient(t, c.base)
+	if code := stranger.do("POST", "/api/setup", credentials{"evil@example.com", "taking over"}, nil); code != 409 {
+		t.Fatalf("second setup: got %d, want 409", code)
+	}
+	c.do("GET", "/api/setup", nil, &setup)
+	if setup["needed"] {
+		t.Fatal("setup is done")
+	}
+}
+
+func TestLoginAndLogout(t *testing.T) {
+	c, _ := startServer(t)
+	c.do("POST", "/api/setup", credentials{"me@example.com", "correct horse"}, nil)
+
+	other := newClient(t, c.base)
+	if code := other.do("GET", "/api/monitors", nil, nil); code != 401 {
+		t.Fatalf("no session: got %d, want 401", code)
+	}
+	if code := other.do("POST", "/api/login", credentials{"me@example.com", "wrong horse"}, nil); code != 401 {
+		t.Fatalf("wrong password: got %d, want 401", code)
+	}
+	if code := other.do("POST", "/api/login", credentials{"nobody@example.com", "correct horse"}, nil); code != 401 {
+		t.Fatalf("unknown email: got %d, want 401", code)
+	}
+	if code := other.do("POST", "/api/login", credentials{"ME@example.com", "correct horse"}, nil); code != 200 {
+		t.Fatalf("login: got %d, want 200", code)
+	}
+	if code := other.do("GET", "/api/monitors", nil, nil); code != 200 {
+		t.Fatalf("signed in: got %d, want 200", code)
+	}
+	other.do("POST", "/api/logout", nil, nil)
+	if code := other.do("GET", "/api/monitors", nil, nil); code != 401 {
+		t.Fatalf("after logout: got %d, want 401", code)
+	}
+}
+
+func TestCrossSiteRequestsAreRefused(t *testing.T) {
+	c, _ := startServer(t)
+	c.do("POST", "/api/setup", credentials{"me@example.com", "correct horse"}, nil)
+
+	req, _ := http.NewRequest("POST", c.base+"/api/monitors", bytes.NewReader([]byte(`{"url":"https://example.com"}`)))
+	req.Header.Set("Sec-Fetch-Site", "cross-site")
+	resp, err := c.http.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("cross-site POST: got %d, want 403", resp.StatusCode)
+	}
+}
+
+func TestMonitors(t *testing.T) {
+	c, db := startServer(t)
+	c.do("POST", "/api/setup", credentials{"me@example.com", "correct horse"}, nil)
+
+	if code := c.do("POST", "/api/monitors", map[string]any{"url": "example.com"}, nil); code != 400 {
+		t.Fatalf("url without scheme: got %d, want 400", code)
+	}
+	if code := c.do("POST", "/api/monitors", map[string]any{"url": "https://example.com", "nope": 1}, nil); code != 400 {
+		t.Fatalf("unknown field: got %d, want 400", code)
+	}
+
+	var m store.Monitor
+	if code := c.do("POST", "/api/monitors", map[string]any{"url": " https://example.com/health "}, &m); code != 201 {
+		t.Fatalf("create: got %d, want 201", code)
+	}
+	if m.URL != "https://example.com/health" || m.IntervalMinutes != 5 || m.Status != store.StatusPending || m.LastCheck != nil {
+		t.Fatalf("created %+v, want a pending monitor every 5 minutes", m)
+	}
+
+	// Two checks, one up and one down, make 50% uptime.
+	db.RecordCheck(t.Context(), store.Check{MonitorID: m.ID, At: time.Now(), Up: true})
+	db.RecordCheck(t.Context(), store.Check{MonitorID: m.ID, At: time.Now(), Up: false, Error: "status 502"})
+	var list []store.Monitor
+	c.do("GET", "/api/monitors", nil, &list)
+	if len(list) != 1 || list[0].Uptime.Day == nil || *list[0].Uptime.Day != 50 || list[0].LastCheck.Error != "status 502" {
+		t.Fatalf("listed %+v, want 50%% uptime and the last error", list)
+	}
+	var checks []store.Check
+	if code := c.do("GET", "/api/monitors/1/checks?days=90", nil, &checks); code != 200 || len(checks) != 2 {
+		t.Fatalf("checks: got %d with %d checks, want 2", code, len(checks))
+	}
+
+	var updated store.Monitor
+	c.do("PUT", "/api/monitors/1", map[string]any{"url": "https://example.com/other", "interval_minutes": 1, "paused": true}, &updated)
+	if !updated.Paused || updated.IntervalMinutes != 1 || updated.Status != store.StatusPending {
+		t.Fatalf("updated %+v, want paused, every minute, pending for its new URL", updated)
+	}
+
+	if code := c.do("DELETE", "/api/monitors/1", nil, nil); code != 204 {
+		t.Fatalf("delete: got %d, want 204", code)
+	}
+	if code := c.do("GET", "/api/monitors/1", nil, nil); code != 404 {
+		t.Fatalf("deleted: got %d, want 404", code)
+	}
+}
+
+func TestJobs(t *testing.T) {
+	c, _ := startServer(t)
+	c.do("POST", "/api/setup", credentials{"me@example.com", "correct horse"}, nil)
+
+	if code := c.do("POST", "/api/jobs", map[string]any{"url": "https://example.com/cron", "schedule": "every hour"}, nil); code != 400 {
+		t.Fatalf("bad schedule: got %d, want 400", code)
+	}
+	var j store.Job
+	if code := c.do("POST", "/api/jobs", map[string]any{"url": "https://example.com/cron", "schedule": "0 3 * * *"}, &j); code != 201 {
+		t.Fatalf("create: got %d, want 201", code)
+	}
+	if !j.Enabled || j.NextRun.Hour() != 3 || j.NextRun.Minute() != 0 {
+		t.Fatalf("created %+v, want enabled and next run at 3:00", j)
+	}
+	off := false
+	c.do("PUT", "/api/jobs/1", jobInput{URL: "https://example.com/cron", Schedule: "*/5 * * * *", Enabled: &off}, &j)
+	if j.Enabled || j.Schedule != "*/5 * * * *" {
+		t.Fatalf("updated %+v, want disabled every 5 minutes", j)
+	}
+	var runs []store.JobRun
+	if code := c.do("GET", "/api/jobs/1/runs", nil, &runs); code != 200 || len(runs) != 0 {
+		t.Fatalf("runs: got %d %v, want an empty list", code, runs)
+	}
+	if code := c.do("DELETE", "/api/jobs/1", nil, nil); code != 204 {
+		t.Fatalf("delete: got %d, want 204", code)
+	}
+}
+
+func TestChannels(t *testing.T) {
+	c, _ := startServer(t)
+	c.do("POST", "/api/setup", credentials{"me@example.com", "correct horse"}, nil)
+
+	var got map[string]any
+	hook := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		json.NewDecoder(r.Body).Decode(&got)
+	}))
+	defer hook.Close()
+
+	if code := c.do("POST", "/api/channels", store.Channel{Kind: "email", Target: "me@example.com"}, nil); code != 400 {
+		t.Fatalf("email without SMTP: got %d, want 400", code)
+	}
+	if code := c.do("POST", "/api/channels", store.Channel{Kind: "pager", Target: hook.URL}, nil); code != 400 {
+		t.Fatalf("unknown kind: got %d, want 400", code)
+	}
+	var ch store.Channel
+	if code := c.do("POST", "/api/channels", store.Channel{Kind: "webhook", Target: hook.URL}, &ch); code != 201 {
+		t.Fatalf("create: got %d, want 201", code)
+	}
+	if code := c.do("POST", "/api/channels/1/test", nil, nil); code != 204 || got["test"] != true {
+		t.Fatalf("test: got %d and %v, want 204 and a test alert at the webhook", code, got)
+	}
+
+	hook.Close()
+	if code := c.do("POST", "/api/channels/1/test", nil, nil); code != http.StatusBadGateway {
+		t.Fatalf("test of a dead webhook: got %d, want 502", code)
+	}
+	if code := c.do("DELETE", "/api/channels/1", nil, nil); code != 204 {
+		t.Fatalf("delete: got %d, want 204", code)
+	}
+}
+
+func TestPasswordHash(t *testing.T) {
+	hash, err := hashPassword("correct horse")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !checkPassword("correct horse", hash) || checkPassword("wrong horse", hash) || checkPassword("correct horse", "") {
+		t.Fatal("hash doesn't round-trip")
+	}
+}

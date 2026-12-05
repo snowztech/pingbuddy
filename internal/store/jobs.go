@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"time"
 )
 
@@ -10,26 +11,27 @@ import (
 const keepRuns = 100
 
 type Job struct {
-	ID       int64
-	URL      string
-	Schedule string // a five-field cron expression, like "*/5 * * * *"
-	Enabled  bool
-	NextRun  time.Time
+	ID       int64     `json:"id"`
+	URL      string    `json:"url"`
+	Schedule string    `json:"schedule"` // a five-field cron expression, like "*/5 * * * *"
+	Enabled  bool      `json:"enabled"`
+	NextRun  time.Time `json:"next_run"`
+	LastRun  *JobRun   `json:"last_run"` // filled by Jobs and GetJob
 }
 
 type JobRun struct {
-	JobID      int64
-	At         time.Time
-	OK         bool
-	StatusCode int
-	ResponseMS int64
-	Error      string
+	JobID      int64     `json:"-"`
+	At         time.Time `json:"at"`
+	OK         bool      `json:"ok"`
+	StatusCode int       `json:"status_code"`
+	ResponseMS int64     `json:"response_ms"`
+	Error      string    `json:"error"`
 }
 
 func (s *Store) AddJob(ctx context.Context, j Job) (int64, error) {
 	res, err := s.db.ExecContext(ctx,
-		`INSERT INTO jobs (url, schedule, next_run) VALUES (?, ?, ?)`,
-		j.URL, j.Schedule, j.NextRun.Unix())
+		`INSERT INTO jobs (url, schedule, enabled, next_run) VALUES (?, ?, ?, ?)`,
+		j.URL, j.Schedule, j.Enabled, j.NextRun.Unix())
 	if err != nil {
 		return 0, err
 	}
@@ -89,7 +91,7 @@ func (s *Store) Runs(ctx context.Context, jobID int64) ([]JobRun, error) {
 	}
 	defer rows.Close()
 
-	var runs []JobRun
+	runs := []JobRun{}
 	for rows.Next() {
 		r := JobRun{JobID: jobID}
 		var at int64
@@ -100,4 +102,62 @@ func (s *Store) Runs(ctx context.Context, jobID int64) ([]JobRun, error) {
 		runs = append(runs, r)
 	}
 	return runs, rows.Err()
+}
+
+// Jobs returns every job with its last run, oldest first.
+func (s *Store) Jobs(ctx context.Context) ([]Job, error) {
+	return s.jobs(ctx, 0)
+}
+
+func (s *Store) GetJob(ctx context.Context, id int64) (Job, error) {
+	list, err := s.jobs(ctx, id)
+	if err != nil {
+		return Job{}, err
+	}
+	if len(list) == 0 {
+		return Job{}, ErrNotFound
+	}
+	return list[0], nil
+}
+
+// jobs lists one job when id is set, or all of them when it's 0.
+func (s *Store) jobs(ctx context.Context, id int64) ([]Job, error) {
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT j.id, j.url, j.schedule, j.enabled, j.next_run, r.at, r.ok, r.status_code, r.response_ms, r.error
+		FROM jobs j
+		LEFT JOIN job_runs r ON r.id = (SELECT max(id) FROM job_runs WHERE job_id = j.id)
+		WHERE ?1 = 0 OR j.id = ?1
+		ORDER BY j.id`, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	list := []Job{}
+	for rows.Next() {
+		var j Job
+		var next int64
+		var at, status, responseMS sql.NullInt64
+		var ok sql.NullBool
+		var runErr sql.NullString
+		if err := rows.Scan(&j.ID, &j.URL, &j.Schedule, &j.Enabled, &next, &at, &ok, &status, &responseMS, &runErr); err != nil {
+			return nil, err
+		}
+		j.NextRun = time.Unix(next, 0)
+		if at.Valid {
+			j.LastRun = &JobRun{JobID: j.ID, At: time.Unix(at.Int64, 0), OK: ok.Bool, StatusCode: int(status.Int64), ResponseMS: responseMS.Int64, Error: runErr.String}
+		}
+		list = append(list, j)
+	}
+	return list, rows.Err()
+}
+
+func (s *Store) UpdateJob(ctx context.Context, j Job) error {
+	return oneRow(s.db.ExecContext(ctx,
+		`UPDATE jobs SET url = ?, schedule = ?, enabled = ?, next_run = ? WHERE id = ?`,
+		j.URL, j.Schedule, j.Enabled, j.NextRun.Unix(), j.ID))
+}
+
+func (s *Store) DeleteJob(ctx context.Context, id int64) error {
+	return oneRow(s.db.ExecContext(ctx, `DELETE FROM jobs WHERE id = ?`, id))
 }

@@ -1,0 +1,163 @@
+package api
+
+import (
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/snowztech/pingbuddy/internal/store"
+)
+
+type monitorInput struct {
+	URL             string `json:"url"`
+	IntervalMinutes int    `json:"interval_minutes"` // 5 when left out
+	ExpectStatus    int    `json:"expect_status"`
+	ExpectBody      string `json:"expect_body"`
+	Paused          bool   `json:"paused"`
+}
+
+func (in monitorInput) toMonitor() (store.Monitor, error) {
+	u, err := checkURL(in.URL)
+	if err != nil {
+		return store.Monitor{}, err
+	}
+	if in.IntervalMinutes == 0 {
+		in.IntervalMinutes = 5
+	}
+	if in.IntervalMinutes < 1 || in.IntervalMinutes > 24*60 {
+		return store.Monitor{}, errBadInput("interval_minutes goes from 1 to 1440")
+	}
+	if in.ExpectStatus != 0 && (in.ExpectStatus < 100 || in.ExpectStatus > 599) {
+		return store.Monitor{}, errBadInput("expect_status is an HTTP status like 200, or 0 for the default")
+	}
+	return store.Monitor{
+		URL:             u,
+		IntervalMinutes: in.IntervalMinutes,
+		ExpectStatus:    in.ExpectStatus,
+		ExpectBody:      in.ExpectBody,
+		Paused:          in.Paused,
+	}, nil
+}
+
+func (s *Server) listMonitors(w http.ResponseWriter, r *http.Request) {
+	list, err := s.store.Monitors(r.Context(), time.Now())
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, list)
+}
+
+func (s *Server) createMonitor(w http.ResponseWriter, r *http.Request) {
+	var in monitorInput
+	if err := readJSON(w, r, &in); err != nil {
+		writeError(w, err)
+		return
+	}
+	m, err := in.toMonitor()
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	id, err := s.store.AddMonitor(r.Context(), m)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	s.respondMonitor(w, r, id, http.StatusCreated)
+}
+
+func (s *Server) getMonitor(w http.ResponseWriter, r *http.Request) {
+	id, err := pathID(r)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	s.respondMonitor(w, r, id, http.StatusOK)
+}
+
+func (s *Server) updateMonitor(w http.ResponseWriter, r *http.Request) {
+	id, err := pathID(r)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	var in monitorInput
+	if err := readJSON(w, r, &in); err != nil {
+		writeError(w, err)
+		return
+	}
+	m, err := in.toMonitor()
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	m.ID = id
+	if err := s.store.UpdateMonitor(r.Context(), m); err != nil {
+		writeError(w, err)
+		return
+	}
+	s.respondMonitor(w, r, id, http.StatusOK)
+}
+
+func (s *Server) deleteMonitor(w http.ResponseWriter, r *http.Request) {
+	id, err := pathID(r)
+	if err == nil {
+		err = s.store.DeleteMonitor(r.Context(), id)
+	}
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// listChecks returns the checks of the last ?days (1 by default, 90 at most), newest first.
+func (s *Server) listChecks(w http.ResponseWriter, r *http.Request) {
+	id, err := pathID(r)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	days := 1
+	if v := r.URL.Query().Get("days"); v != "" {
+		days, err = strconv.Atoi(v)
+		if err != nil || days < 1 || days > 90 {
+			writeError(w, errBadInput("days goes from 1 to 90"))
+			return
+		}
+	}
+	if _, err := s.store.GetMonitor(r.Context(), id, time.Now()); err != nil {
+		writeError(w, err)
+		return
+	}
+	// ponytail: capped at 5000 rows. 90 days of one-minute checks is far more;
+	// add per-day totals when the status page needs the whole range.
+	checks, err := s.store.Checks(r.Context(), id, time.Now().AddDate(0, 0, -days), 5000)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, checks)
+}
+
+func (s *Server) respondMonitor(w http.ResponseWriter, r *http.Request, id int64, status int) {
+	m, err := s.store.GetMonitor(r.Context(), id, time.Now())
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, status, m)
+}
+
+// checkURL accepts http and https URLs with a host, and trims spaces around them.
+func checkURL(raw string) (string, error) {
+	raw = strings.TrimSpace(raw)
+	u, err := url.Parse(raw)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return "", errBadInput("url needs to start with http:// or https://")
+	}
+	return raw, nil
+}

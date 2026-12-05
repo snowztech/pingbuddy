@@ -22,9 +22,13 @@ type Alert struct {
 	Up    bool
 	Error string // why the check failed, empty when it's back up
 	At    time.Time
+	Test  bool // sent from the dashboard to try a channel
 }
 
 func (a Alert) Title() string {
+	if a.Test {
+		return "Test alert from PingBuddy, this channel works"
+	}
 	if a.Up {
 		return a.URL + " is back up"
 	}
