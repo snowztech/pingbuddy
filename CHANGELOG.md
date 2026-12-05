@@ -4,8 +4,11 @@ Notable changes to PingBuddy. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-05
+
 ### Added
 
+- When a monitor gets a 404 on a homepage, it looks for a health page like `/healthz` and offers to watch that instead.
 - Settings → Server → Logs shows PingBuddy's recent log lines in the dashboard, for every kind of install.
 - A Check now button next to "Check for updates", so you don't wait a day to see a new version.
 
@@ -13,10 +16,6 @@ Notable changes to PingBuddy. The format follows [Keep a Changelog](https://keep
 
 - Version, updates, HTTPS and logs moved from Account to a new Server section in Settings.
 - Alert lines in the log say why a check failed.
-
-### Added
-
-- When a monitor gets a 404 on a homepage, it looks for a health page like `/healthz` and offers to watch that instead.
 
 ### Fixed
 
@@ -48,6 +47,7 @@ The first release of PingBuddy as a self-hosted tool: one binary with the dashbo
 - **Account.** Change your password from Settings. Forgot password? sends a code by email, or prints it in the log. `pingbuddy reset-password` works on the server too.
 - `pingbuddy healthcheck` for Docker, and `/healthz` for outside monitors.
 
-[Unreleased]: https://github.com/snowztech/pingbuddy/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/snowztech/pingbuddy/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/snowztech/pingbuddy/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/snowztech/pingbuddy/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/snowztech/pingbuddy/releases/tag/v0.1.0
