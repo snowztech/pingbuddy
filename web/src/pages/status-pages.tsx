@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
-import { ActivityIcon, ArrowUpRightIcon, Button, ChevronDownIcon, ChevronRightIcon, EyeIcon, Field, IconButton, Input, LayersIcon, Select, Textarea, TrashIcon, XIcon } from "@snowztech/ui";
+import { ActivityIcon, ArrowUpRightIcon, Button, ChevronDownIcon, ChevronRightIcon, EyeIcon, Field, IconButton, Input, LayersIcon, Select, Textarea, XIcon } from "@snowztech/ui";
 import { Menu, toast } from "@snowztech/ui/client";
 import { api, ApiError, useApi, type Monitor, type StatusPageConfig } from "../api";
 import { siteName, withScheme } from "../format";
 import { Link, navigate } from "../router";
-import { Confirm, Dots, Loading, LoadError, PageHeader, Section, Setting, SiteIcon } from "../ui";
+import { Confirm, Dots, Loading, LoadError, PageHeader, Section, SiteIcon } from "../ui";
 
 const link = (p: StatusPageConfig) => `${location.origin}/status/${p.slug}`;
 
@@ -249,18 +249,12 @@ export function StatusPageEditor({ id }: { id: string }) {
           </div>
         </Section>
 
-        {page && (
-          <Section icon={<TrashIcon size={16} />} title="Delete" text="Take the page down. Monitors and their history stay.">
-            <div className="pb-card">
-              <Setting label="Delete this page" hint="Its link stops working right away." tone="danger">
-                <Button size="sm" type="button" variant="danger" onClick={() => setRemoving(true)}>Delete</Button>
-              </Setting>
-            </div>
-          </Section>
-        )}
       </div>
 
-      <div className="pb-editor-foot">{actions}</div>
+      <div className="pb-editor-foot">
+        {page && <Button type="button" variant="ghost" className="pb-danger-text" onClick={() => setRemoving(true)}>Delete page</Button>}
+        <span className="pb-editor-foot-end">{actions}</span>
+      </div>
 
       <Confirm
         open={removing}

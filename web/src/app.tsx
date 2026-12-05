@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { Avatar, Button } from "@snowztech/ui";
-import { Menu, ThemeToggle } from "@snowztech/ui/client";
+import { Button, SettingsIcon } from "@snowztech/ui";
+import { ThemeToggle } from "@snowztech/ui/client";
 import { api, ApiError } from "./api";
 import { AuthPage } from "./pages/auth";
 import { JobPage, JobsPage } from "./pages/jobs";
@@ -49,7 +49,7 @@ function Dashboard() {
     case "signed-out":
       return <AuthPage setup={session.state === "setup"} onDone={(email) => setSession({ state: "in", email })} />;
     case "in":
-      return <Shell email={session.email} onSignOut={() => setSession({ state: "signed-out" })} />;
+      return <Shell />;
   }
 }
 
@@ -59,7 +59,7 @@ const nav = [
   { to: "/status-pages", label: "Status", match: (p: string) => p.startsWith("/status-pages") },
 ];
 
-function Shell({ email, onSignOut }: { email: string; onSignOut: () => void }) {
+function Shell() {
   const path = usePath();
 
   return (
@@ -78,22 +78,9 @@ function Shell({ email, onSignOut }: { email: string; onSignOut: () => void }) {
           </nav>
           <div className="pb-header-end">
             <ThemeToggle />
-            <Menu
-              trigger={<button type="button" className="pb-avatar-btn" aria-label={`Account, ${email}`}><Avatar name={email} size={28} /></button>}
-              items={[
-                { label: email, disabled: true, onSelect: () => {} },
-                "separator",
-                { label: "Settings", onSelect: () => navigate("/settings") },
-                {
-                  label: "Sign out",
-                  onSelect: async () => {
-                    await api("POST", "/logout");
-                    navigate("/");
-                    onSignOut();
-                  },
-                },
-              ]}
-            />
+            <Link to="/settings" className="sn-icon-btn" aria-label="Settings" title="Settings" aria-current={path === "/settings" ? "page" : undefined}>
+              <SettingsIcon size={18} />
+            </Link>
           </div>
         </div>
       </header>

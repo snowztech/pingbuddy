@@ -4,6 +4,7 @@ import { CopyButton, toast } from "@snowztech/ui/client";
 import { api, useApi, type Channel, type ChannelKind, type DataInfo } from "../api";
 import { bytes, count, dateTime } from "../format";
 import { ChannelDialog, ChannelMark, channelNames as names, PasswordDialog } from "../forms";
+import { navigate } from "../router";
 import { Confirm, Loading, LoadError, PageHeader, Section, Setting } from "../ui";
 
 const kinds: ChannelKind[] = ["email", "discord", "slack", "webhook"];
@@ -204,14 +205,26 @@ function AccountSection() {
   const { data: me } = useApi<{ email: string; version: string }>("/me", 0);
   const [password, setPassword] = useState(false);
 
+  async function signOut() {
+    await api("POST", "/logout");
+    navigate("/");
+    dispatchEvent(new Event("pingbuddy:signed-out"));
+  }
+
   return (
     <Section icon={<UserIcon size={16} />} title="Account" text="The one account that signs in to this PingBuddy.">
       <div className="pb-card">
-        <Setting label="Email" hint={me?.email ?? "\u00a0"} />
+        <Setting label="Signed in as" hint={me?.email ?? "\u00a0"}>
+          <Button size="sm" onClick={signOut}>Sign out</Button>
+        </Setting>
         <Setting label="Password" hint="Changing it signs out your other devices.">
           <Button size="sm" onClick={() => setPassword(true)}>Change</Button>
         </Setting>
-        <Setting label="Version" hint={<a className="pb-link" href="https://github.com/snowztech/pingbuddy/releases" target="_blank" rel="noopener">Release notes <ArrowUpRightIcon size={12} /></a>}>
+        <Setting label="Version" hint={<span className="pb-links">
+          <a className="pb-link" href="https://github.com/snowztech/pingbuddy/releases" target="_blank" rel="noopener">Release notes <ArrowUpRightIcon size={12} /></a>
+          <a className="pb-link" href="https://github.com/snowztech/pingbuddy/issues/new" target="_blank" rel="noopener">Report a problem <ArrowUpRightIcon size={12} /></a>
+          <a className="pb-link" href="https://github.com/snowztech/pingbuddy" target="_blank" rel="noopener">GitHub <ArrowUpRightIcon size={12} /></a>
+        </span>}>
           <span className="pb-setting-value pb-mono">{me?.version}</span>
         </Setting>
       </div>
