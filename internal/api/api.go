@@ -8,6 +8,7 @@ import (
 	"log"
 	"net/http"
 	"strconv"
+	"sync"
 
 	"github.com/snowztech/pingbuddy/internal/notify"
 	"github.com/snowztech/pingbuddy/internal/store"
@@ -17,6 +18,8 @@ type Server struct {
 	store   *store.Store
 	smtp    notify.SMTP
 	version string
+	resetMu sync.Mutex
+	reset   resetCode
 }
 
 func New(s *store.Store, smtp notify.SMTP, version string) *Server {
@@ -31,6 +34,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/setup", s.setup)
 	mux.HandleFunc("POST /api/login", s.login)
 	mux.HandleFunc("POST /api/logout", s.logout)
+	mux.HandleFunc("POST /api/password-reset", s.requestReset)
+	mux.HandleFunc("POST /api/password-reset/confirm", s.confirmReset)
 	mux.HandleFunc("GET /api/status", s.statusPage)
 	mux.HandleFunc("GET /api/status/{slug}", s.statusPage)
 
