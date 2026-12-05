@@ -334,7 +334,7 @@ function ServerSection({ me, reload }: { me?: Me; reload: () => void }) {
 
 function LogsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [lines, setLines] = useState<string[]>();
-  const end = useRef<HTMLPreElement>(null);
+  const end = useRef<HTMLDivElement>(null);
 
   async function load() {
     setLines((await api<{ lines: string[] }>("GET", "/logs")).lines);
@@ -356,8 +356,23 @@ function LogsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
       </>}
     >
       <p className="pb-muted">The last 500 lines, newest at the bottom.</p>
-      <pre ref={end} className="pb-logs">{lines === undefined ? "Loading…" : text || "Nothing yet."}</pre>
+      <div ref={end} className="pb-logs" role="log">
+        {lines === undefined ? "Loading…" : lines.length === 0 ? "Nothing yet." : lines.map((line, i) => <LogLine key={i} line={line} />)}
+      </div>
     </Dialog>
+  );
+}
+
+/** One log line: "2026/12/05 18:11:10 message", with the time dimmed and failures in red. */
+function LogLine({ line }: { line: string }) {
+  const m = /^\d{4}\/(\d\d\/\d\d \d\d:\d\d:\d\d) (.*)$/s.exec(line);
+  const [time, msg] = m ? [m[1], m[2]] : ["", line];
+  const bad = /error|fail|couldn't|can't|refused|is down|timed out/i.test(msg);
+  return (
+    <div className="pb-log-line" data-tone={bad ? "danger" : undefined}>
+      <time>{time}</time>
+      <span>{msg}</span>
+    </div>
   );
 }
 
