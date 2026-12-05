@@ -86,7 +86,7 @@ Small scope, done well.
 ## Phase 3: launch
 
 - [x] Releases: binaries for Linux, macOS (amd64, arm64) and a Docker image on `ghcr.io`, on every tag.
-- [ ] Tag v0.1.0.
+- [x] Tag v0.1.0.
 - [x] Semver and a CHANGELOG.
 - [x] Settings says when a new version is out, with the update command for your install. Off with one switch.
 - [ ] README with a GIF, a 60-second install, screenshots.
