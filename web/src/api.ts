@@ -136,6 +136,9 @@ export interface StatusPage {
   incidents: { name: string; start: string; end: string | null }[];
 }
 
+/** Where visitors open a status page: its own domain, or its address here. */
+export const statusPageURL = (p: StatusPageConfig) => (p.domain ? `https://${p.domain}` : `${location.origin}/status/${p.slug}`);
+
 export interface StatusPageConfig {
   id: number;
   slug: string;

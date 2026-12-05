@@ -4,6 +4,10 @@ Notable changes to PingBuddy. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Added
+
+- A monitor's Status pages dialog links to each page it's on, so you can open it and see how it looks.
+
 ### Fixed
 
 - Site icons fill their box instead of sitting small inside a frame.
