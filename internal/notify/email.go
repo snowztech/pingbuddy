@@ -1,27 +1,37 @@
 package notify
 
 import (
+	"bytes"
 	"context"
 	"crypto/tls"
+	"encoding/json"
 	"fmt"
+	"io"
 	"net"
+	"net/http"
 	"net/smtp"
 	"strconv"
 	"strings"
 	"time"
 )
 
-type SMTP struct {
-	Host     string
-	Port     int // 587 for STARTTLS, 465 for TLS from the start
-	Username string
-	Password string
-	From     string
+// Mail is how PingBuddy sends email: through Resend's API when there is a key,
+// through SMTP otherwise.
+type Mail struct {
+	From         string
+	ResendAPIKey string
+	SMTPHost     string
+	SMTPPort     int // 587 for STARTTLS, 465 for TLS from the start
+	SMTPUsername string
+	SMTPPassword string
 }
+
+// Ready reports whether email is set up at all.
+func (m Mail) Ready() bool { return m.ResendAPIKey != "" || m.SMTPHost != "" }
 
 type Email struct {
 	To   string
-	SMTP SMTP
+	Mail Mail
 }
 
 func (e Email) Send(ctx context.Context, a Alert) error {
@@ -29,13 +39,48 @@ func (e Email) Send(ctx context.Context, a Alert) error {
 	if a.Error != "" {
 		body += "\r\n" + a.Error + "\r\n"
 	}
-	return e.SMTP.Send(e.To, a.Title(), body, a.At)
+	return e.Mail.Send(ctx, e.To, a.Title(), body, a.At)
 }
 
+// resendURL is a variable so tests can point it at a fake.
+var resendURL = "https://api.resend.com/emails"
+
 // Send mails a plain text message, for alerts and password reset codes.
-func (s SMTP) Send(to, subject, body string, at time.Time) error {
+func (m Mail) Send(ctx context.Context, to, subject, body string, at time.Time) error {
+	if m.ResendAPIKey != "" {
+		return m.sendResend(ctx, to, subject, body)
+	}
+	return m.sendSMTP(to, subject, body, at)
+}
+
+func (m Mail) sendResend(ctx context.Context, to, subject, body string) error {
+	payload, err := json.Marshal(map[string]any{
+		"from": "PingBuddy <" + m.From + ">", "to": []string{to}, "subject": subject, "text": body,
+	})
+	if err != nil {
+		return err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, resendURL, bytes.NewReader(payload))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Authorization", "Bearer "+m.ResendAPIKey)
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := client.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 300 {
+		msg, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
+		return fmt.Errorf("resend answered %d: %s", resp.StatusCode, msg)
+	}
+	return nil
+}
+
+func (m Mail) sendSMTP(to, subject, body string, at time.Time) error {
 	msg := strings.Join([]string{
-		"From: PingBuddy <" + s.From + ">",
+		"From: PingBuddy <" + m.From + ">",
 		"To: " + to,
 		"Subject: " + subject,
 		"Date: " + at.Format("Mon, 02 Jan 2006 15:04:05 -0700"),
@@ -44,16 +89,16 @@ func (s SMTP) Send(to, subject, body string, at time.Time) error {
 		body,
 	}, "\r\n")
 
-	addr := net.JoinHostPort(s.Host, strconv.Itoa(s.Port))
+	addr := net.JoinHostPort(m.SMTPHost, strconv.Itoa(m.SMTPPort))
 	var auth smtp.Auth
-	if s.Username != "" {
-		auth = smtp.PlainAuth("", s.Username, s.Password, s.Host)
+	if m.SMTPUsername != "" {
+		auth = smtp.PlainAuth("", m.SMTPUsername, m.SMTPPassword, m.SMTPHost)
 	}
-	if s.Port != 465 {
+	if m.SMTPPort != 465 {
 		// SendMail upgrades to STARTTLS on its own when the server offers it.
-		return smtp.SendMail(addr, auth, s.From, []string{to}, []byte(msg))
+		return smtp.SendMail(addr, auth, m.From, []string{to}, []byte(msg))
 	}
-	return sendTLS(addr, s.Host, auth, s.From, to, []byte(msg))
+	return sendTLS(addr, m.SMTPHost, auth, m.From, to, []byte(msg))
 }
 
 // sendTLS is SendMail for port 465, where the connection is TLS before SMTP starts.

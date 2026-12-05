@@ -45,8 +45,8 @@ func (s *Server) createChannel(w http.ResponseWriter, r *http.Request) {
 			writeError(w, err)
 			return
 		}
-		if s.smtp.Host == "" {
-			writeError(w, errBadInput("email alerts need SMTP_HOST set on the server"))
+		if !s.mail.Ready() {
+			writeError(w, errBadInput("email alerts need RESEND_API_KEY or SMTP_HOST on the server"))
 			return
 		}
 		c.Target = email
@@ -117,7 +117,7 @@ func (s *Server) testChannel(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	n, err := notify.New(c, s.smtp)
+	n, err := notify.New(c, s.mail)
 	if err == nil {
 		err = n.Send(r.Context(), notify.Alert{Test: true, Up: true, At: time.Now()})
 	}

@@ -127,21 +127,25 @@ func run() error {
 	defer db.Close()
 
 	smtpPort, _ := strconv.Atoi(envOr("SMTP_PORT", "587"))
-	smtp := notify.SMTP{
-		Host:     os.Getenv("SMTP_HOST"),
-		Port:     smtpPort,
-		Username: os.Getenv("SMTP_USERNAME"),
-		Password: os.Getenv("SMTP_PASSWORD"),
-		From:     os.Getenv("SMTP_FROM"),
+	mail := notify.Mail{
+		From:         os.Getenv("EMAIL_FROM"),
+		ResendAPIKey: os.Getenv("RESEND_API_KEY"),
+		SMTPHost:     os.Getenv("SMTP_HOST"),
+		SMTPPort:     smtpPort,
+		SMTPUsername: os.Getenv("SMTP_USERNAME"),
+		SMTPPassword: os.Getenv("SMTP_PASSWORD"),
+	}
+	if mail.Ready() && mail.From == "" {
+		log.Print("email: set EMAIL_FROM, or email alerts and reset codes won't send")
 	}
 	userAgent := "PingBuddy/" + version + " (+https://github.com/snowztech/pingbuddy)"
 
 	var wg sync.WaitGroup
-	wg.Go(func() { monitor.New(db, alerter(db, smtp), userAgent).Run(ctx) })
-	wg.Go(func() { jobs.New(db, alerter(db, smtp), userAgent).Run(ctx) })
+	wg.Go(func() { monitor.New(db, alerter(db, mail), userAgent).Run(ctx) })
+	wg.Go(func() { jobs.New(db, alerter(db, mail), userAgent).Run(ctx) })
 	wg.Go(func() { prune(ctx, db) })
 
-	srv := &http.Server{Addr: ":" + envOr("PORT", "8080"), Handler: routes(api.New(db, smtp, version).Handler())}
+	srv := &http.Server{Addr: ":" + envOr("PORT", "8080"), Handler: routes(api.New(db, mail, version).Handler())}
 	go func() {
 		<-ctx.Done()
 		shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -161,7 +165,7 @@ func run() error {
 
 // alerter sends an alert to the monitor's channels, or to every channel for a
 // job. One failing channel doesn't stop the others.
-func alerter(db *store.Store, smtp notify.SMTP) func(context.Context, notify.Alert) {
+func alerter(db *store.Store, mail notify.Mail) func(context.Context, notify.Alert) {
 	return func(ctx context.Context, a notify.Alert) {
 		log.Printf("alert: %s", a.Title())
 		channels, err := db.AlertChannels(ctx, a.MonitorID)
@@ -173,7 +177,7 @@ func alerter(db *store.Store, smtp notify.SMTP) func(context.Context, notify.Ale
 			return
 		}
 		for _, c := range channels {
-			n, err := notify.New(c, smtp)
+			n, err := notify.New(c, mail)
 			if err == nil {
 				err = n.Send(ctx, a)
 			}

@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/subtle"
 	"errors"
@@ -28,7 +29,7 @@ type resetCode struct {
 	tries   int
 }
 
-// requestReset makes a code and sends it by email when SMTP is set up. It always
+// requestReset makes a code and sends it by email when email is set up. It always
 // goes to the log too, which Docker, Coolify and systemd all show. The answer is
 // the same whether or not the email matched, so it doesn't tell who has an account.
 func (s *Server) requestReset(w http.ResponseWriter, r *http.Request) {
@@ -61,10 +62,10 @@ func (s *Server) requestReset(w http.ResponseWriter, r *http.Request) {
 	s.reset = resetCode{hash: hashToken(cleanCode(code)), issued: now, expires: now.Add(resetLifetime)}
 
 	log.Printf("password reset code for %s: %s (works for 15 minutes)", user.Email, code)
-	if s.smtp.Host != "" {
+	if s.mail.Ready() {
 		go func() {
 			body := fmt.Sprintf("Your PingBuddy reset code is %s\r\n\r\nIt works for 15 minutes. If you didn't ask for it, ignore this email.\r\n", code)
-			if err := s.smtp.Send(user.Email, "Your PingBuddy reset code", body, now); err != nil {
+			if err := s.mail.Send(context.Background(), user.Email, "Your PingBuddy reset code", body, now); err != nil {
 				log.Printf("password reset: email: %v", err)
 			}
 		}()

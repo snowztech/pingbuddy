@@ -246,7 +246,7 @@ export function JobDialog({ open, job, onClose, onSaved }: {
 }
 
 const kinds: { value: ChannelKind; label: string; field: string; placeholder: string; hint: string }[] = [
-  { value: "email", label: "Email", field: "Email address", placeholder: "you@example.com", hint: "Needs SMTP on the server." },
+  { value: "email", label: "Email", field: "Email address", placeholder: "you@example.com", hint: "Needs RESEND_API_KEY or SMTP on the server." },
   { value: "discord", label: "Discord", field: "Webhook URL", placeholder: "https://discord.com/api/webhooks/…", hint: "Channel settings → Integrations → Webhooks." },
   { value: "slack", label: "Slack", field: "Webhook URL", placeholder: "https://hooks.slack.com/services/…", hint: "An incoming webhook from your Slack app." },
   { value: "webhook", label: "Webhook", field: "URL", placeholder: "https://example.com/hooks/pingbuddy", hint: "Gets a JSON POST on every alert." },

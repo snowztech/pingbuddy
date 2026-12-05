@@ -80,20 +80,13 @@ Everything has a default, so none of these are needed to start.
 | --- | --- | --- |
 | `PORT` | `8080` | Port the dashboard listens on. |
 | `DATA_DIR` | `data`, `/data` in Docker | Where `pingbuddy.db` lives. Back up this folder. |
-| `SMTP_HOST` | | SMTP server for email alerts. Leave it empty if you only use Discord, Slack or webhooks. |
+| `EMAIL_FROM` | | Address email alerts and password reset codes come from, like `alerts@your-domain.com`. |
+| `RESEND_API_KEY` | | Send email through [Resend](https://resend.com). The easiest way to get email working. |
+| `SMTP_HOST` | | Or send through any SMTP server instead. |
 | `SMTP_PORT` | `587` | `587` for STARTTLS, `465` for TLS. |
 | `SMTP_USERNAME`, `SMTP_PASSWORD` | | SMTP login. |
-| `SMTP_FROM` | | Address alerts are sent from. |
 
-Any SMTP service works for email. With [Resend](https://resend.com), for example:
-
-```sh
-SMTP_HOST=smtp.resend.com
-SMTP_PORT=465
-SMTP_USERNAME=resend
-SMTP_PASSWORD=re_your_api_key
-SMTP_FROM=alerts@your-domain.com
-```
+Email is optional. Without it, PingBuddy still alerts on Discord, Slack and webhooks, and a password reset code shows up in its log.
 
 ## Your data
 
