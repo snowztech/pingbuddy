@@ -4,6 +4,11 @@ Notable changes to PingBuddy. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Fixed
+
+- Site icons fill their box instead of sitting small inside a frame.
+- Sites that refuse unknown clients, like Wikipedia, now show their icon, and the 404 hint finds their health page.
+
 ## [0.1.2] - 2026-12-05
 
 ### Added

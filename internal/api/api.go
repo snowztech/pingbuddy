@@ -42,6 +42,7 @@ type Server struct {
 
 func New(s *store.Store, mail notify.Mail, version string) *Server {
 	srv := &Server{store: s, mail: mail, version: version, instance: rand.Text(), install: installKind()}
+	userAgent = "PingBuddy/" + version + " (+https://github.com/snowztech/pingbuddy)"
 	if has, err := s.HasUser(context.Background()); err == nil && !has {
 		srv.setupCode = newCode()
 		log.Printf("no account yet, create it in the dashboard with setup code: %s", srv.setupCode)
