@@ -31,6 +31,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/login", s.login)
 	mux.HandleFunc("POST /api/logout", s.logout)
 	mux.HandleFunc("GET /api/status", s.statusPage)
+	mux.HandleFunc("GET /api/status/{slug}", s.statusPage)
 
 	auth := func(pattern string, h http.HandlerFunc) { mux.Handle(pattern, s.requireUser(h)) }
 	auth("GET /api/me", s.me)
@@ -61,7 +62,10 @@ func (s *Server) Handler() http.Handler {
 	auth("DELETE /api/data/history", s.clearHistory)
 	auth("DELETE /api/monitors/{id}/checks", s.clearChecks)
 
-	auth("PUT /api/status", s.updateStatusPage)
+	auth("GET /api/status-pages", s.listStatusPages)
+	auth("POST /api/status-pages", s.createStatusPage)
+	auth("PUT /api/status-pages/{id}", s.updateStatusPage)
+	auth("DELETE /api/status-pages/{id}", s.deleteStatusPage)
 
 	// Refuses cross-site requests that change something, so another site
 	// can't use your session.

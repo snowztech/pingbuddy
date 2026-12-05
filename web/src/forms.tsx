@@ -1,8 +1,9 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
-import { Button, DiscordLogo, Field, Input, MailIcon, Select, SlackLogo, Switch, WebhookIcon } from "@snowztech/ui";
+import { Button, ChevronDownIcon, DiscordLogo, Field, IconButton, Input, MailIcon, Select, SlackLogo, Switch, Textarea, WebhookIcon, XIcon } from "@snowztech/ui";
 import { Dialog, Segmented } from "@snowztech/ui/client";
-import { api, useApi, type Channel, type ChannelKind, type Job, type Monitor } from "./api";
-import { intervals, schedules, withScheme } from "./format";
+import { api, useApi, type Channel, type ChannelKind, type Job, type Monitor, type StatusPageConfig } from "./api";
+import { intervals, schedules, siteName, withScheme } from "./format";
+import { SiteIcon } from "./ui";
 
 /** A dialog around one form: Enter submits, the server's error shows inline, Cancel closes. */
 function FormDialog({ open, title, submit, onClose, onSubmit, children }: {
@@ -247,6 +248,105 @@ export function ChannelDialog({ open, start = "email", onClose, onSaved }: { ope
           required
         />
       </Field>
+    </FormDialog>
+  );
+}
+
+type Picked = { monitor_id: number; name: string };
+
+/** Create or edit a status page: what it's called, where it lives, and what it shows. */
+export function StatusPageDialog({ open, page, monitors, onClose, onSaved }: {
+  open: boolean;
+  page?: StatusPageConfig;
+  monitors: Monitor[];
+  onClose: () => void;
+  onSaved: (p: StatusPageConfig) => void;
+}) {
+  const [title, setTitle] = useState("");
+  const [slug, setSlug] = useState("");
+  const [description, setDescription] = useState("");
+  const [picked, setPicked] = useState<Picked[]>([]);
+
+  useEffect(() => {
+    if (!open) return;
+    setTitle(page?.title ?? "");
+    setSlug(page?.slug ?? "");
+    setDescription(page?.description ?? "");
+    setPicked(page?.monitors ?? (monitors.length === 1 ? [{ monitor_id: monitors[0].id, name: "" }] : []));
+  }, [open, page, monitors]);
+
+  const byID = new Map(monitors.map((m) => [m.id, m]));
+  const rest = monitors.filter((m) => !picked.some((p) => p.monitor_id === m.id));
+  const move = (i: number, by: number) => setPicked((list) => {
+    const next = [...list];
+    [next[i], next[i + by]] = [next[i + by], next[i]];
+    return next;
+  });
+
+  return (
+    <FormDialog
+      open={open}
+      title={page ? "Edit status page" : "New status page"}
+      submit={page ? "Save" : "Create page"}
+      onClose={onClose}
+      onSubmit={async () => {
+        const body = { title, slug, description, monitors: picked.filter((p) => byID.has(p.monitor_id)) };
+        onSaved(await api<StatusPageConfig>(page ? "PUT" : "POST", page ? `/status-pages/${page.id}` : "/status-pages", body));
+      }}
+    >
+      <Field label="Title" htmlFor="sp-title">
+        <Input id="sp-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Acme status" maxLength={60} required autoFocus />
+      </Field>
+      <Field label="Address" htmlFor="sp-slug" hint={slug ? undefined : "Made from the title if you leave it empty."}>
+        <div className="pb-prefixed">
+          <span>/status/</span>
+          <Input id="sp-slug" value={slug} onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-"))} placeholder="acme" maxLength={40} />
+        </div>
+      </Field>
+
+      <Field label="Monitors" hint={picked.length ? "Name them the way visitors know them, like API or Website." : undefined}>
+        <div className="pb-picked">
+          {picked.map((p, i) => {
+            const m = byID.get(p.monitor_id);
+            if (!m) return null;
+            return (
+              <div key={p.monitor_id} className="pb-picked-row">
+                <SiteIcon url={m.url} size={16} />
+                <Input
+                  value={p.name}
+                  placeholder={siteName(m.url)}
+                  aria-label={`Name for ${siteName(m.url)}`}
+                  maxLength={40}
+                  onChange={(e) => setPicked((list) => list.map((x) => (x.monitor_id === p.monitor_id ? { ...x, name: e.target.value } : x)))}
+                />
+                <IconButton size="sm" aria-label="Move up" disabled={i === 0} onClick={() => move(i, -1)}><ChevronDownIcon size={14} className="pb-flip" /></IconButton>
+                <IconButton size="sm" aria-label="Move down" disabled={i === picked.length - 1} onClick={() => move(i, 1)}><ChevronDownIcon size={14} /></IconButton>
+                <IconButton size="sm" aria-label={`Remove ${siteName(m.url)}`} onClick={() => setPicked((list) => list.filter((x) => x.monitor_id !== p.monitor_id))}><XIcon size={14} /></IconButton>
+              </div>
+            );
+          })}
+          {rest.length > 0 && (
+            <Select
+              aria-label="Add a monitor"
+              value=""
+              onChange={(e) => setPicked((list) => [...list, { monitor_id: Number(e.target.value), name: "" }])}
+            >
+              <option value="" disabled>{picked.length ? "Add another monitor…" : "Add a monitor…"}</option>
+              {rest.map((m) => <option key={m.id} value={m.id}>{siteName(m.url)}</option>)}
+            </Select>
+          )}
+          {monitors.length === 0 && <p className="pb-muted">Add a monitor first.</p>}
+        </div>
+      </Field>
+
+      <details className="pb-advanced" open={!!page?.description}>
+        <summary>Advanced</summary>
+        <div className="pb-form">
+          <Field label="Description" htmlFor="sp-desc" hint="Shown under the title.">
+            <Textarea id="sp-desc" value={description} onChange={(e) => setDescription(e.target.value)} rows={2} maxLength={200} placeholder="Live status of the Acme apps." />
+          </Field>
+        </div>
+      </details>
     </FormDialog>
   );
 }

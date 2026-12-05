@@ -13,8 +13,8 @@ const ranges = [
 ] as const;
 
 /** The public page: no sign-in, no app chrome, only what was picked in Settings. */
-export function StatusPage() {
-  const { data, error, reload } = useApi<Page>("/status", 60_000);
+export function StatusPage({ slug }: { slug: string }) {
+  const { data, error, reload } = useApi<Page>(slug ? `/status/${slug}` : "/status", 60_000);
   const [range, setRange] = useState<"7" | "30" | "90">("90");
   const [updated, setUpdated] = useState(new Date());
 
@@ -32,18 +32,25 @@ export function StatusPage() {
 
   return (
     <main className="pb-status">
-      {error && !data && <LoadError error={error} retry={reload} />}
+      {error?.status === 404 && (
+        <div className="pb-empty">
+          <h2>Nothing here</h2>
+          <p>This status page doesn't exist. Check the link.</p>
+        </div>
+      )}
+      {error && error.status !== 404 && !data && <LoadError error={error} retry={reload} />}
       {!data && !error && <Loading rows={3} />}
       {data && (
         <>
           <header className="pb-status-head">
             <h1>{data.title}</h1>
+            {data.description && <p>{data.description}</p>}
           </header>
 
           {data.monitors.length === 0 ? (
             <div className="pb-empty">
               <h2>Nothing here yet</h2>
-              <p>No services are shown on this page.</p>
+              <p>This page doesn't show any services yet.</p>
             </div>
           ) : (
             <>

@@ -23,7 +23,10 @@ func (s *Store) RetentionDays(ctx context.Context) (int, error) {
 }
 
 func (s *Store) SetRetentionDays(ctx context.Context, days int) error {
-	return setSetting(ctx, s.db, "retention_days", strconv.Itoa(days))
+	_, err := s.db.ExecContext(ctx,
+		`INSERT INTO settings (key, value) VALUES ('retention_days', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
+		strconv.Itoa(days))
+	return err
 }
 
 func (s *Store) setting(ctx context.Context, key, fallback string) (string, error) {
@@ -33,14 +36,6 @@ func (s *Store) setting(ctx context.Context, key, fallback string) (string, erro
 		return fallback, nil
 	}
 	return v, err
-}
-
-func setSetting(ctx context.Context, db interface {
-	ExecContext(context.Context, string, ...any) (sql.Result, error)
-}, key, value string) error {
-	_, err := db.ExecContext(ctx,
-		`INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`, key, value)
-	return err
 }
 
 // Prune deletes checks and job runs older than before and says how many went.

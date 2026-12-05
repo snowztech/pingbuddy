@@ -8,6 +8,6 @@ Notable changes to PingBuddy. The format follows [Keep a Changelog](https://keep
 
 - The dashboard: monitors with 90-day history and a 24-hour response chart, scheduled jobs with their run history, and alert channels you can test. Light and dark, works on a phone, built into the binary.
 - Settings → Data: choose how long history is kept (90 days by default), see the database size, and download a backup while PingBuddy runs.
-- A public status page at `/status`. Pick the monitors and the title in Settings.
+- Public status pages. Make as many as you like in Settings, pick their monitors, order them and name them the way visitors know them.
 - `pingbuddy backup <file>` for scheduled backups from cron.
 - Delete all history, or clear one monitor's, while keeping your setup.

@@ -1,11 +1,11 @@
 import { useState } from "react";
-import { Button, Field, IconButton, Input, Select, Switch } from "@snowztech/ui";
+import { Button, Field, IconButton, Select } from "@snowztech/ui";
 import { TrashIcon } from "@snowztech/ui";
 import { CopyButton, toast } from "@snowztech/ui/client";
-import { api, useApi, type Channel, type ChannelKind, type DataInfo, type Monitor, type StatusPage } from "../api";
-import { bytes, count, dateTime, siteName } from "../format";
-import { ChannelDialog, ChannelMark, channelNames as names } from "../forms";
-import { Confirm, Loading, LoadError, PageHeader, SiteIcon, Stat } from "../ui";
+import { api, useApi, type Channel, type ChannelKind, type DataInfo, type Monitor, type StatusPageConfig } from "../api";
+import { bytes, count, dateTime } from "../format";
+import { ChannelDialog, ChannelMark, channelNames as names, StatusPageDialog } from "../forms";
+import { Confirm, Loading, LoadError, PageHeader, Stat } from "../ui";
 
 const kinds: ChannelKind[] = ["email", "discord", "slack", "webhook"];
 
@@ -216,73 +216,71 @@ function DataPanel() {
 }
 
 function StatusPanel() {
-  const { data: monitors, error, reload } = useApi<Monitor[]>("/monitors");
-  const { data: page, reload: reloadPage } = useApi<StatusPage>("/status");
-  const [title, setTitle] = useState<string>();
-  const link = `${location.origin}/status`;
-  const shown = monitors?.filter((m) => m.public).map((m) => m.id) ?? [];
-
-  async function save(next: { title?: string; monitors?: number[] }) {
-    await api("PUT", "/status", { title: next.title ?? page?.title, monitors: next.monitors ?? shown });
-    reload();
-    reloadPage();
-  }
+  const { data: pages, error, reload } = useApi<StatusPageConfig[]>("/status-pages", 0);
+  const { data: monitors } = useApi<Monitor[]>("/monitors", 0);
+  const [editing, setEditing] = useState<StatusPageConfig | "new">();
+  const [removing, setRemoving] = useState<StatusPageConfig>();
+  const link = (p: StatusPageConfig) => `${location.origin}/status/${p.slug}`;
+  const monitorCount = (p: StatusPageConfig) => (p.monitors.length === 1 ? "1 monitor" : `${p.monitors.length} monitors`);
 
   return (
     <section className="pb-panel">
       <div className="pb-panel-head">
         <div>
-          <h2>Status page</h2>
-          <p className="pb-muted">A public page with the uptime of the sites you pick.</p>
+          <h2>Status pages</h2>
+          <p className="pb-muted">Public pages with the uptime of the sites you pick. Visitors never see full URLs or errors.</p>
         </div>
-        {shown.length > 0 && <Button href="/status" target="_blank" rel="noopener">Open page</Button>}
+        {pages && pages.length > 0 && <Button onClick={() => setEditing("new")}>New page</Button>}
       </div>
 
-      {error && !monitors && <LoadError error={error} retry={reload} />}
-      {(!monitors || !page) && !error && <Loading rows={1} />}
-      {monitors && page && monitors.length === 0 && <p className="pb-muted">Add a monitor first, then pick it here.</p>}
-      {monitors && page && monitors.length > 0 && (
-        <div className="pb-form">
-          <Field label="Title" htmlFor="s-title">
-            <Input
-              id="s-title"
-              value={title ?? page.title}
-              maxLength={60}
-              onChange={(e) => setTitle(e.target.value)}
-              onBlur={async () => {
-                if (title == null || title.trim() === page.title) return;
-                await save({ title });
-                setTitle(undefined);
-                toast("Title saved", { tone: "success" });
-              }}
-              onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-            />
-          </Field>
-
-          <Field label="Shown on the page">
-            <div className="pb-choices">
-              {monitors.map((m) => (
-                <label key={m.id} className="pb-choice">
-                  <SiteIcon url={m.url} size={16} />
-                  <span>{siteName(m.url)}</span>
-                  <Switch
-                    checked={m.public}
-                    aria-label={siteName(m.url)}
-                    onChange={(e) => save({ monitors: e.target.checked ? [...shown, m.id] : shown.filter((id) => id !== m.id) })}
-                  />
-                </label>
-              ))}
-            </div>
-          </Field>
-
-          <Field label="Link" hint="Anyone with it can see the page. Visitors see names and uptime, never full URLs or errors.">
-            <div className="pb-link">
-              <code className="pb-path">{link}</code>
-              <CopyButton value={link} />
-            </div>
-          </Field>
+      {error && !pages && <LoadError error={error} retry={reload} />}
+      {!pages && !error && <Loading rows={1} />}
+      {pages?.length === 0 && (
+        <div className="pb-empty pb-empty--inline">
+          <p>Show your users how your sites are doing, on a page you can share.</p>
+          <Button variant="primary" onClick={() => setEditing("new")}>Create a status page</Button>
         </div>
       )}
+      {pages && pages.length > 0 && (
+        <ul className="pb-list pb-list--flat">
+          {pages.map((p) => (
+            <li key={p.id} className="pb-row pb-row--wrap">
+              <span className="pb-row-main">
+                <span className="pb-row-title">{p.title}</span>
+                <span className="pb-row-sub">/status/{p.slug} · {monitorCount(p)}</span>
+              </span>
+              <CopyButton value={link(p)} />
+              <Button size="sm" href={`/status/${p.slug}`} target="_blank" rel="noopener">Open</Button>
+              <Button size="sm" onClick={() => setEditing(p)}>Edit</Button>
+              <IconButton size="sm" aria-label={`Delete ${p.title}`} onClick={() => setRemoving(p)}><TrashIcon size={14} /></IconButton>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <StatusPageDialog
+        open={editing != null}
+        page={editing === "new" ? undefined : editing}
+        monitors={monitors ?? []}
+        onClose={() => setEditing(undefined)}
+        onSaved={(p) => {
+          reload();
+          toast(editing === "new" ? `${p.title} is live at /status/${p.slug}` : "Saved", { tone: "success" });
+        }}
+      />
+      <Confirm
+        open={removing != null}
+        title={`Delete ${removing?.title}?`}
+        action="Delete page"
+        onClose={() => setRemoving(undefined)}
+        onConfirm={async () => {
+          await api("DELETE", `/status-pages/${removing!.id}`);
+          setRemoving(undefined);
+          reload();
+        }}
+      >
+        Its link stops working. Your monitors and their history stay.
+      </Confirm>
     </section>
   );
 }

@@ -13,7 +13,8 @@ import { LoadError } from "./ui";
 type Session = { state: "loading" } | { state: "setup" } | { state: "signed-out" } | { state: "in"; email: string } | { state: "error"; error: ApiError };
 
 export function App() {
-  return usePath() === "/status" ? <StatusPage /> : <Dashboard />;
+  const m = usePath().match(/^\/status(?:\/([a-z0-9-]+))?\/?$/);
+  return m ? <StatusPage key={m[1]} slug={m[1] ?? ""} /> : <Dashboard />;
 }
 
 function Dashboard() {
