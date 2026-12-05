@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { ArrowUpRightIcon, CheckIcon } from "@snowztech/ui";
+import { ThemeToggle } from "@snowztech/ui/client";
 import { useApi, type StatusPage as Page } from "../api";
 import { DayBars } from "../charts";
 import { relative, stateColor, stateLabel, time } from "../format";
@@ -77,6 +78,7 @@ export function StatusPage({ slug }: { slug: string }) {
                 {site} <ArrowUpRightIcon size={13} />
               </a>
             )}
+            <ThemeToggle />
           </span>
         </div>
       </header>
