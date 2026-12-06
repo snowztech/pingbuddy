@@ -28,6 +28,10 @@ type Server struct {
 	// set with DOMAIN. Empty when a proxy does it.
 	Domain string
 
+	// DataDir is where the dashboard leaves an update request for the
+	// install script's helper, and where the helper leaves its answer.
+	DataDir string
+
 	install string       // how it was installed, for the update command
 	latest  atomic.Value // the latest release's tag, a string
 
@@ -71,6 +75,7 @@ func (s *Server) Handler() http.Handler {
 	auth("PUT /api/me/password", s.changePassword)
 	auth("PUT /api/me/update-check", s.setUpdateCheck)
 	auth("POST /api/me/update-check", s.checkNow)
+	auth("POST /api/me/update", s.startUpdate)
 	auth("GET /api/logs", s.logs)
 	auth("GET /api/email", s.getEmail)
 	auth("PUT /api/email", s.setEmail)

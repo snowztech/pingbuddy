@@ -519,6 +519,10 @@ a.pb-row:focus-visible, .pb-stretch:focus-visible { outline: none; box-shadow: i
 .pb-gear { position: relative; }
 .pb-gear[data-dot]::after { content: ""; position: absolute; top: 7px; right: 7px; width: 7px; height: 7px; border-radius: 50%; background: var(--sn-fg); box-shadow: 0 0 0 2px var(--sn-bg); }
 .pb-update { margin-bottom: var(--sn-s-6); padding: var(--sn-s-4) var(--sn-s-5); }
+.pb-update-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sn-s-3) var(--sn-s-4); }
+.pb-update-row > .pb-setting-text { flex: 1 1 240px; min-width: 0; }
+.pb-update-manual { margin-top: var(--sn-s-3); font-size: var(--sn-text-sm); color: var(--sn-fg-muted); }
+.pb-update-manual summary { cursor: pointer; width: fit-content; }
 
 .pb-subform { display: grid; gap: var(--sn-s-4); padding: var(--sn-s-4); border: 1px solid var(--sn-border); border-radius: var(--sn-radius-control); background: var(--sn-bg-elev-2); }
 .pb-subform-head { display: grid; gap: 2px; }
