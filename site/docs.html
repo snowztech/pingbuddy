@@ -84,7 +84,8 @@
           <li><strong>Install it</strong> on the server:
             <figure class="sn-code">
               <figcaption class="sn-code__bar"><span class="sn-code__name">on your server</span><button class="sn-copy-btn" data-sn-copy aria-label="Copy"></button></figcaption>
-              <pre><code>curl -fsSL https://pingbuddy.snowztech.com/install.sh | DOMAIN=pingbuddy.example.com sh</code></pre>
+              <pre><code>curl -fsSL https://pingbuddy.snowztech.com/install.sh |
+  DOMAIN=pingbuddy.example.com sh</code></pre>
             </figure>
             It runs PingBuddy as a service that starts on boot, and prints a <strong>setup code</strong>. Other apps already on the server? It notices their proxy and tells you the one line to add to it.</li>
           <li><strong>Create your account.</strong> Open <code>https://pingbuddy.example.com</code> and enter the setup code. The very first visit takes a few seconds while PingBuddy gets its HTTPS certificate from Let's Encrypt.</li>
@@ -100,7 +101,7 @@
         <h2>Other ways to install</h2>
         <h3 id="compose">Docker Compose</h3>
         <p>This is also how Coolify and Dokploy run it.</p>
-        <pre><code>curl -O https://raw.githubusercontent.com/snowztech/pingbuddy/main/compose.yaml
+        <pre><code>curl -O https://pingbuddy.snowztech.com/compose.yaml
 docker compose up -d</code></pre>
         <p>Open <code>http://your-server:8080</code>. The setup code is in <code>docker compose logs pingbuddy</code>.</p>
         <ul>
@@ -108,9 +109,12 @@ docker compose up -d</code></pre>
           <li><strong>Coolify or Dokploy:</strong> set the domain in their dashboard and leave <code>DOMAIN</code> out. They handle HTTPS.</li>
         </ul>
         <h3 id="docker">Docker</h3>
-        <pre><code>docker run -d --name pingbuddy -p 8080:8080 -v pingbuddy:/data ghcr.io/snowztech/pingbuddy</code></pre>
+        <pre><code>docker run -d --name pingbuddy -p 8080:8080 \
+  -v pingbuddy:/data ghcr.io/snowztech/pingbuddy</code></pre>
         <p>With your own domain and HTTPS:</p>
-        <pre><code>docker run -d --name pingbuddy -p 80:80 -p 443:443 -e DOMAIN=pingbuddy.example.com -v pingbuddy:/data ghcr.io/snowztech/pingbuddy</code></pre>
+        <pre><code>docker run -d --name pingbuddy -p 80:80 -p 443:443 \
+  -e DOMAIN=pingbuddy.example.com \
+  -v pingbuddy:/data ghcr.io/snowztech/pingbuddy</code></pre>
         <p>The setup code is in <code>docker logs pingbuddy</code>.</p>
         <h3 id="source">From source</h3>
         <p>You need Go 1.26 or later, and Node 24 for the dashboard.</p>
