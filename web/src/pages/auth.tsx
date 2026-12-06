@@ -86,8 +86,8 @@ export function AuthPage({ setup, onDone }: { setup: boolean; onDone: (email: st
           </Field>
         )}
         {error && <p className="pb-form-error" role="alert">{error}</p>}
-        <Button variant="primary" size="lg" type="submit" disabled={busy}>
-          {busy ? "One moment…" : label}
+        <Button variant="primary" size="lg" type="submit" loading={busy}>
+          {label}
         </Button>
         {!setup && (
           <div className="pb-auth-foot">
