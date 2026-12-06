@@ -88,8 +88,7 @@
   <main id="main" class="sn-container">
     <div class="intro">
       <h1>Uptime checks and cron monitoring, on your own server.</h1>
-      <p>PingBuddy checks your sites and APIs, notices when a cron job stops checking in, and calls URLs on a schedule. When something breaks, it tells you on Discord, Slack, email or a webhook.</p>
-      <p>It's one Go binary with the dashboard built in. Your data stays in one SQLite file, on your server.</p>
+      <p>It checks your sites and APIs, watches your cron jobs, and tells you on Discord, Slack, email or a webhook when something breaks. One Go binary, one SQLite file, on your server.</p>
       <pre class="command"><code>curl -fsSL https://pingbuddy.snowztech.com/install.sh | sh</code><button class="sn-copy-btn" data-sn-copy="curl -fsSL https://pingbuddy.snowztech.com/install.sh | sh" aria-label="Copy the install command"></button></pre>
       <p class="fine">Free and open source, MIT. Also runs with <a href="/docs#other-installs">Docker</a>. <a href="https://github.com/snowztech/pingbuddy">Source on GitHub</a>.</p>
     </div>
@@ -123,7 +122,7 @@
     <section class="part reveal" aria-labelledby="status">
       <h2 id="status">Status pages</h2>
       <div>
-        <p>A public page for your users, with your logo and the services you pick. They see 90 days of history, never your URLs or errors. Put it on <code>status.yourapp.com</code> with one DNS record and PingBuddy gets the certificate. There's a badge for your README too.</p>
+        <p>A public page with your logo and 90 days of history. Your users never see your URLs or errors. Put it on <code>status.yourapp.com</code> with one DNS record.</p>
         <img class="shot status on-light" src="/img/status-page-light.png" loading="lazy" alt="A public status page with a company logo, one service down, and 90 days of history for each service">
         <img class="shot status on-dark" src="/img/status-page-dark.png" loading="lazy" alt="A public status page with a company logo, one service down, and 90 days of history for each service">
       </div>
