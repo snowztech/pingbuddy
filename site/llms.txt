@@ -1,0 +1,8 @@
+# PingBuddy
+
+> PingBuddy is a free, open source, self-hosted tool that checks websites and APIs over HTTP(S), alerts when a cron job misses its ping, and calls URLs on a schedule. It alerts on Discord, Slack, email or a webhook, and serves public status pages on your own domain. One Go binary with the dashboard built in and data in one SQLite file. Linux, macOS or Docker. MIT license.
+
+- [Home](https://pingbuddy.snowztech.com/): what PingBuddy does, and what it doesn't
+- [Docs](https://pingbuddy.snowztech.com/docs): install, alerts, monitors, heartbeats, scheduled jobs, status pages, updating, backups, configuration, troubleshooting
+- [Source](https://github.com/snowztech/pingbuddy): README and releases
+- [Changelog](https://github.com/snowztech/pingbuddy/blob/main/CHANGELOG.md)

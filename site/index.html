@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en" data-theme="system" data-sn-mode="powder" data-sn-accent="neutral">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PingBuddy: self-hosted uptime checks and cron monitoring</title>
+  <meta name="description" content="PingBuddy checks your sites, waits for your cron jobs and calls your URLs on a schedule. One free, open source binary on your own server, set up from the browser.">
+  <link rel="canonical" href="https://pingbuddy.snowztech.com/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="PingBuddy">
+  <meta property="og:url" content="https://pingbuddy.snowztech.com/">
+  <meta property="og:title" content="PingBuddy: self-hosted uptime checks and cron monitoring">
+  <meta property="og:description" content="Know when your site or cron job breaks, before your users do. One binary on your own server.">
+  <meta property="og:image" content="https://pingbuddy.snowztech.com/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="preload" href="https://cdn.jsdelivr.net/npm/@snowztech/ui-css@0.13/dist/fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@snowztech/ui-css@0.13/dist/fonts.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@snowztech/ui-css@0.13/dist/snowztech-ui.min.css">
+  <link rel="stylesheet" href="/site.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "PingBuddy",
+    "description": "Self-hosted uptime checks, cron job monitoring and scheduled HTTP calls, in one binary with a web dashboard.",
+    "url": "https://pingbuddy.snowztech.com/",
+    "image": "https://pingbuddy.snowztech.com/og.png",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "Linux, macOS, Docker",
+    "license": "https://opensource.org/licenses/MIT",
+    "isAccessibleForFree": true,
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+    "author": { "@type": "Person", "name": "Lucas Neves Pereira" },
+    "sameAs": ["https://github.com/snowztech/pingbuddy"]
+  }
+  </script>
+  <style>
+    section { padding-block: 96px 0; }
+    h1 { margin: 0; max-width: 15ch; font-size: clamp(36px, 6vw, 56px); line-height: 1.05; letter-spacing: -0.04em; font-weight: 600; text-wrap: balance; }
+    h2 { margin: 0 0 12px; font-size: clamp(26px, 4vw, 34px); letter-spacing: -0.03em; font-weight: 600; text-wrap: balance; }
+    h3 { margin: 0 0 8px; font-size: var(--sn-text-md); font-weight: 600; }
+    p { margin: 0; color: var(--sn-fg-muted); text-wrap: pretty; }
+    code { font-family: var(--sn-font-mono); font-size: 0.9em; }
+    .lede { margin-top: 20px; }
+
+    .hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 420px); gap: 56px; align-items: center; padding-top: 56px; }
+    .state { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 24px; color: var(--sn-fg-muted); font: 500 var(--sn-text-sm) var(--sn-font-mono); }
+    .state .dot { animation: beat 2.4s ease-out infinite; }
+    @keyframes beat { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--sn-success) 60%, transparent); } 70%, to { box-shadow: 0 0 0 8px transparent; } }
+    .install { margin-top: 32px; max-width: 580px; }
+    .install code { font-size: 13px; }
+    .links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin-top: 18px; font-size: var(--sn-text-sm); }
+    .links a { color: var(--sn-fg-muted); text-underline-offset: 3px; }
+    .links a:hover { color: var(--sn-fg); }
+
+    /* A status page in miniature: what PingBuddy shows, as the first thing on its own page. */
+    .board { padding: 22px; border: 1px solid var(--sn-border-strong); border-radius: 12px; background: var(--sn-bg-elev-1); }
+    .board header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 18px; font-size: var(--sn-text-sm); }
+    .board header b { font-weight: 600; }
+    .board header span { color: var(--sn-fg-subtle); font-family: var(--sn-font-mono); font-size: var(--sn-text-xs); }
+    .row + .row { margin-top: 18px; }
+    .row p { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 8px; color: var(--sn-fg); font-size: var(--sn-text-sm); }
+    .row p span { color: var(--sn-fg-subtle); font-family: var(--sn-font-mono); font-size: var(--sn-text-xs); }
+    .board footer { display: flex; justify-content: space-between; margin-top: 10px; color: var(--sn-fg-faint); font: var(--sn-text-xs) var(--sn-font-mono); }
+
+    .head { max-width: 620px; margin-bottom: 40px; }
+    .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+    .three > div { display: flex; flex-direction: column; gap: 10px; padding: 24px; border: 1px solid var(--sn-border-subtle); border-radius: 10px; }
+    .three .k { color: var(--sn-fg-subtle); font: 500 var(--sn-text-xs) var(--sn-font-mono); text-transform: uppercase; letter-spacing: 0.06em; }
+    .three pre { margin: auto 0 0; padding: 10px 12px; overflow-x: auto; border-radius: 6px; background: var(--sn-bg-inset); color: var(--sn-fg-muted); font: var(--sn-text-xs)/1.6 var(--sn-font-mono); }
+    .wide-shot { margin-top: 40px; }
+
+    .split { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 56px; align-items: center; }
+    .split.flip { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
+    .split.flip > :first-child { order: 2; }
+    .split ul { margin: 20px 0 0; padding: 0; list-style: none; display: grid; gap: 10px; color: var(--sn-fg-muted); }
+    .split li { padding-left: 20px; position: relative; }
+    .split li::before { content: ""; position: absolute; left: 2px; top: 0.6em; width: 8px; height: 2px; border-radius: 1px; background: var(--sn-fg-subtle); }
+    .channels { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 24px; }
+    .channels span { padding: 6px 12px; border: 1px solid var(--sn-border-subtle); border-radius: 999px; font: var(--sn-text-sm) var(--sn-font-mono); }
+    .alert { padding: 16px 18px; border: 1px solid var(--sn-border-strong); border-left: 3px solid var(--sn-danger); border-radius: 8px; background: var(--sn-bg-elev-1); }
+    .alert + .alert { margin-top: 12px; border-left-color: var(--sn-success); }
+    .alert b { display: block; margin-bottom: 4px; font-weight: 600; }
+    .alert p { font-size: var(--sn-text-sm); }
+    .alert small { display: block; margin-top: 8px; color: var(--sn-fg-faint); font: var(--sn-text-xs) var(--sn-font-mono); }
+
+    .grid4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 32px; padding-top: 32px; border-top: 1px solid var(--sn-border-subtle); }
+    .grid4 p { font-size: var(--sn-text-sm); }
+
+    .limits { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 56px; }
+    .limits dl { margin: 0; display: grid; gap: 18px; }
+    .limits dt { font-weight: 600; }
+    .limits dd { margin: 4px 0 0; color: var(--sn-fg-muted); }
+
+    .end { text-align: center; }
+    .end h2 { margin-inline: auto; }
+    .end .install { margin-inline: auto; text-align: left; }
+    .end .links { justify-content: center; }
+
+    @media (max-width: 900px) {
+      .hero, .split, .split.flip, .limits { grid-template-columns: minmax(0, 1fr); gap: 40px; }
+      .split.flip > :first-child { order: 0; }
+      .three { grid-template-columns: minmax(0, 1fr); }
+      .grid4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      section { padding-top: 72px; }
+    }
+    @media (max-width: 520px) {
+      .grid4 { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+      .hero { padding-top: 32px; }
+    }
+    @media (prefers-reduced-motion: reduce) { .state .dot { animation: none; } }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <div class="sn-container">
+    <header class="sn-header">
+      <a class="sn-brand" href="/"><picture><source media="(prefers-color-scheme: dark)" srcset="/img/logo-dark.svg"><img src="/img/logo-light.svg" alt=""></picture>PingBuddy</a>
+      <nav class="sn-nav" aria-label="Site"><a href="/docs">Docs</a><a href="https://github.com/snowztech/pingbuddy">GitHub</a><a class="get" href="/docs#install">Install</a></nav>
+    </header>
+  </div>
+
+  <main id="main" class="sn-container">
+    <div class="hero">
+      <div>
+        <p class="state"><span class="dot"></span>All systems up</p>
+        <h1>Know when it breaks. Before your users do.</h1>
+        <p class="sn-lede lede">PingBuddy checks your sites, waits for your cron jobs and calls your URLs on a schedule. When something stops working, it tells you on Discord, Slack, email or a webhook.</p>
+        <div class="install">
+          <pre class="command"><code>curl -fsSL https://pingbuddy.snowztech.com/install.sh | sh</code><button class="sn-copy-btn" data-sn-copy="curl -fsSL https://pingbuddy.snowztech.com/install.sh | sh" aria-label="Copy the install command"></button></pre>
+          <div class="links"><a href="/docs#install">Docker, Compose and other ways</a><a href="https://github.com/snowztech/pingbuddy">Source on GitHub</a></div>
+        </div>
+      </div>
+
+      <div class="board" aria-label="An example status page: three services up over the last 90 days">
+        <header><b>Acme status</b><span>last 90 days</span></header>
+        <div class="row"><p>acme.com <span>100%</span></p><div class="strip" data-days=""></div></div>
+        <div class="row"><p>api.acme.com <span>99.92%</span></p><div class="strip" data-days="61d 62w"></div></div>
+        <div class="row"><p>Nightly backup <span>98.9%</span></p><div class="strip" data-days="23d 47d"></div></div>
+        <footer><span>90 days ago</span><span>today</span></footer>
+      </div>
+    </div>
+
+    <section aria-labelledby="what">
+      <div class="head">
+        <h2 id="what">Three ways things quietly break</h2>
+        <p>A site goes down. A backup stops running. A task nobody remembers stops getting called. PingBuddy covers all three from one place.</p>
+      </div>
+      <div class="three">
+        <div>
+          <span class="k">Watch</span>
+          <h3>Sites and APIs</h3>
+          <p>Paste a URL and press Watch. It's down only after a few failed tries in a row, you get one alert per outage, and another when it's back. Certificates too: a warning 14 and 3 days before one expires.</p>
+          <pre>https://acme.com        up   142 ms
+https://api.acme.com    up    88 ms</pre>
+        </div>
+        <div>
+          <span class="k">Wait</span>
+          <h3>Cron jobs and backups</h3>
+          <p>Your job pings PingBuddy each time it works. When a ping doesn't come in time, you hear about it. The <code>&amp;&amp;</code> means a failed run doesn't ping.</p>
+          <pre>0 3 * * * backup.sh &amp;&amp; curl -fsS \
+  https://pb.acme.com/ping/k3x9</pre>
+        </div>
+        <div>
+          <span class="k">Call</span>
+          <h3>URLs on a schedule</h3>
+          <p>Hit an endpoint every hour or every night, as a GET or a POST with a body and headers. PingBuddy keeps the last 100 runs and alerts when one fails.</p>
+          <pre>POST /api/digest   every day 08:00
+     200 OK        last run 2h ago</pre>
+        </div>
+      </div>
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="/img/monitors-dark.png">
+        <img class="shot crop wide-shot" src="/img/monitors-light.png" loading="lazy" alt="The Monitors page: four sites with their status, the last 24 hours of checks, uptime and response time">
+      </picture>
+    </section>
+
+    <section class="split" aria-labelledby="status">
+      <div>
+        <h2 id="status">A status page on your own domain</h2>
+        <p>Pick the services to show and share the link. Visitors see 90 days of history, never your URLs or errors.</p>
+        <ul>
+          <li>Your logo, and <code>status.acme.com</code> if you like. One DNS record, HTTPS comes on its own.</li>
+          <li>A badge for your README that shows the status live.</li>
+          <li>On that domain, people only ever see the status page, never your dashboard.</li>
+        </ul>
+      </div>
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="/img/status-page-dark.png">
+        <img class="shot crop" src="/img/status-page-light.png" loading="lazy" alt="A public status page with a company logo, one service down, and 90 days of history for each service">
+      </picture>
+    </section>
+
+    <section class="split flip" aria-labelledby="alerts">
+      <div>
+        <h2 id="alerts">Alerts you can trust</h2>
+        <p>No alert for one slow response, and no flood for one outage. Press Test on a channel and see the alert arrive before you need it.</p>
+        <div class="channels"><span>Discord</span><span>Slack</span><span>Email</span><span>Webhook</span></div>
+      </div>
+      <div aria-hidden="true">
+        <div class="alert"><b>api.acme.com is down</b><p>connection refused</p><small>03:12 · Discord</small></div>
+        <div class="alert"><b>api.acme.com is back up</b><small>03:18 · Discord</small></div>
+      </div>
+    </section>
+
+    <section aria-labelledby="runs">
+      <div class="head">
+        <h2 id="runs">Runs itself</h2>
+        <p>One Go binary with the dashboard built in. No database server, no Node, no config file to start.</p>
+      </div>
+      <div class="grid4">
+        <div><h3>Set up in the browser</h3><p>Email sending, custom domains with automatic HTTPS, alerts and logs, all from Settings.</p></div>
+        <div><h3>Updates in one click</h3><p>Settings says when a new version is out. Press Update. If it doesn't start, the old one comes back.</p></div>
+        <div><h3>One file for your data</h3><p>Everything lives in one SQLite file. Download a backup from Settings, or run one from cron.</p></div>
+        <div><h3>Fits anywhere</h3><p>An 18 MB binary for Linux or macOS, or a Docker image. On its own, or behind the proxy you already run.</p></div>
+      </div>
+    </section>
+
+    <section class="limits" aria-labelledby="limits">
+      <div>
+        <h2 id="limits">What it isn't</h2>
+        <p>Better you know now than after an afternoon of setup.</p>
+      </div>
+      <dl>
+        <div><dt>HTTP checks only</dt><dd>No ping, TCP or DNS checks. Uptime Kuma has many more check types.</dd></div>
+        <div><dt>One account</dt><dd>One person runs it. No teams or roles.</dd></div>
+        <div><dt>One server</dt><dd>It checks from where it runs. When that server goes down, it can't tell you, so <a href="/docs#who-watches">point something outside at it</a>.</dd></div>
+      </dl>
+    </section>
+
+    <section class="end" aria-labelledby="start">
+      <h2 id="start">Running in a minute</h2>
+      <p>On a Linux server, it runs as a service and prints the code to create your account.</p>
+      <div class="install">
+        <pre class="command"><code>curl -fsSL https://pingbuddy.snowztech.com/install.sh | sh</code><button class="sn-copy-btn" data-sn-copy="curl -fsSL https://pingbuddy.snowztech.com/install.sh | sh" aria-label="Copy the install command"></button></pre>
+        <div class="links"><a href="/docs">Read the docs</a><a href="https://github.com/snowztech/pingbuddy/releases">Release notes</a></div>
+      </div>
+    </section>
+  </main>
+
+  <div class="sn-container">
+    <footer class="sn-footer">
+      <div class="sn-footer__top">
+        <div>
+          <a class="sn-brand" href="/"><picture><source media="(prefers-color-scheme: dark)" srcset="/img/logo-dark.svg"><img src="/img/logo-light.svg" alt=""></picture>PingBuddy</a>
+          <p>Uptime checks and cron monitoring, on your own server.</p>
+        </div>
+        <nav class="sn-footer__cols" aria-label="Footer">
+          <div><h2>Product</h2><ul><li><a href="/docs">Docs</a></li><li><a href="/docs#install">Install</a></li><li><a href="https://github.com/snowztech/pingbuddy/blob/main/CHANGELOG.md">Changelog</a></li></ul></div>
+          <div><h2>Community</h2><ul><li><a href="https://github.com/snowztech/pingbuddy">GitHub</a></li><li><a href="https://github.com/snowztech/pingbuddy/issues">Issues</a></li></ul></div>
+        </nav>
+      </div>
+      <div class="sn-footer__legal">
+        <span>© 2026 Lucas Neves Pereira, <a href="https://snowztech.com">snowztech</a></span>
+        <span><a href="https://github.com/snowztech/pingbuddy/blob/main/LICENSE">MIT</a></span>
+      </div>
+    </footer>
+  </div>
+
+  <script src="/strips.js"></script>
+  <script type="module" src="https://cdn.jsdelivr.net/npm/@snowztech/ui-js@0.13/dist/snowztech-ui.esm.js"></script>
+</body>
+</html>
