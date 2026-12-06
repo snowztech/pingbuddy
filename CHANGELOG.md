@@ -4,6 +4,8 @@ Notable changes to PingBuddy. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-06
+
 ### Added
 
 - Update from the dashboard. On script installs, Settings has an Update button: PingBuddy installs the latest release, restarts, and the page reloads on the new version. Installs from before this get the button after one more update by hand.
@@ -80,7 +82,8 @@ The first release of PingBuddy as a self-hosted tool: one binary with the dashbo
 - **Account.** Change your password from Settings. Forgot password? sends a code by email, or prints it in the log. `pingbuddy reset-password` works on the server too.
 - `pingbuddy healthcheck` for Docker, and `/healthz` for outside monitors.
 
-[Unreleased]: https://github.com/snowztech/pingbuddy/compare/v0.1.3...HEAD
+[Unreleased]: https://github.com/snowztech/pingbuddy/compare/v0.1.4...HEAD
+[0.1.4]: https://github.com/snowztech/pingbuddy/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/snowztech/pingbuddy/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/snowztech/pingbuddy/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/snowztech/pingbuddy/compare/v0.1.0...v0.1.1
