@@ -134,6 +134,8 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) {
 		"update":       update,
 		"update_check": check,
 		"install":      s.install,
+		"updater":      s.hasUpdater(),
+		"update_error": s.updateError(),
 	})
 }
 

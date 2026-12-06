@@ -6,10 +6,12 @@ Notable changes to PingBuddy. The format follows [Keep a Changelog](https://keep
 
 ### Added
 
+- Update from the dashboard. On script installs, Settings has an Update button: PingBuddy installs the latest release, restarts, and the page reloads on the new version. Installs from before this get the button after one more update by hand.
 - Certificate expiry warnings. An https monitor alerts 14 and 3 days before its certificate expires, once each, and starts over when it's renewed. The monitor page shows when it expires, and the list flags it in the last 14 days.
 
 ### Changed
 
+- The install script puts the previous version back when a new one doesn't start.
 - Status badges carry the PingBuddy mark before "status".
 
 ## [0.1.3] - 2026-12-05

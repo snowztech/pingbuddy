@@ -151,6 +151,7 @@ func run() error {
 	var wg sync.WaitGroup
 	apiServer := api.New(db, mail, version)
 	apiServer.Domain = strings.ToLower(strings.TrimSpace(os.Getenv("DOMAIN")))
+	apiServer.DataDir = dataDir
 	wg.Go(func() { apiServer.WatchReleases(ctx) })
 	wg.Go(func() { monitor.New(db, alerter(db, apiServer.Mail), userAgent).Run(ctx) })
 	runner := jobs.New(db, alerter(db, apiServer.Mail), userAgent)

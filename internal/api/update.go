@@ -8,6 +8,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -107,6 +108,60 @@ func (s *Server) setUpdateCheck(w http.ResponseWriter, r *http.Request) {
 		s.checkRelease(r.Context())
 	}
 	s.me(w, r)
+}
+
+// updaterUnit is installed by install.sh next to the service. It watches for
+// the request file and runs the install script as root, which the service
+// itself can't do.
+var updaterUnit = "/etc/systemd/system/pingbuddy-update.path"
+
+const (
+	updateRequest = "update-requested"
+	updateFailed  = "update-failed"
+)
+
+func (s *Server) hasUpdater() bool {
+	_, err := os.Stat(updaterUnit)
+	return err == nil && s.DataDir != ""
+}
+
+// startUpdate asks the helper to install the latest release. The dashboard
+// can't pick a version or a URL: the helper runs the same command as by hand.
+func (s *Server) startUpdate(w http.ResponseWriter, r *http.Request) {
+	latest := s.update()
+	if latest == "" {
+		writeError(w, errBadInput("you're already on the latest version"))
+		return
+	}
+	if !s.hasUpdater() {
+		writeError(w, errBadInput("this install can't update itself, run the command instead"))
+		return
+	}
+	os.Remove(filepath.Join(s.DataDir, updateFailed))
+	if err := os.WriteFile(filepath.Join(s.DataDir, updateRequest), []byte(latest+"\n"), 0o640); err != nil {
+		writeError(w, err)
+		return
+	}
+	log.Printf("update: updating to %s, asked from the dashboard", latest)
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// updateError is why the last update from the dashboard failed, from the
+// helper's output: its last line, which the install script writes for people.
+func (s *Server) updateError() string {
+	if s.DataDir == "" {
+		return ""
+	}
+	out, err := os.ReadFile(filepath.Join(s.DataDir, updateFailed))
+	if err != nil {
+		return ""
+	}
+	lines := strings.Split(strings.TrimSpace(string(out)), "\n")
+	msg := strings.TrimPrefix(lines[len(lines)-1], "pingbuddy: ")
+	if msg == "" {
+		return "The update stopped without saying why. Its log: journalctl -u pingbuddy-update."
+	}
+	return strings.ToUpper(msg[:1]) + strings.TrimSuffix(msg[1:], ".") + "."
 }
 
 // installKind tells the dashboard which update command to show: "docker",

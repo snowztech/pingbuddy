@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowUpRightIcon, BellIcon, Button, DatabaseIcon, IconButton, MailIcon, PlusIcon, Select, Switch, TerminalIcon, TrashIcon, UserIcon } from "@snowztech/ui";
+import { ArrowUpRightIcon, BellIcon, Button, Pulse, DatabaseIcon, IconButton, MailIcon, PlusIcon, Select, Switch, TerminalIcon, TrashIcon, UserIcon } from "@snowztech/ui";
 import { CopyButton, Dialog, toast } from "@snowztech/ui/client";
 import { api, useApi, type Channel, type ChannelKind, type DataInfo, type EmailSetup, type Me } from "../api";
 import { bytes, count, dateTime } from "../format";
@@ -29,6 +29,14 @@ const updateCommands: Record<string, string> = {
 
 export function SettingsPage() {
   const { data: me, reload } = useApi<Me>("/me", 0);
+  useEffect(() => {
+    // Set before the page reloads on the new version, to say it worked.
+    const updated = sessionStorage.getItem("pb-updated");
+    if (updated) {
+      sessionStorage.removeItem("pb-updated");
+      toast(`Updated to ${updated}. Your data and settings stayed.`, { tone: "success" });
+    }
+  }, []);
   return (
     <>
       <PageHeader title="Settings" />
@@ -263,21 +271,96 @@ function EmailSection() {
   );
 }
 
+type UpdateState = "idle" | "updating" | "slow" | "failed";
+
 function UpdateNotice({ me }: { me: Me }) {
   const command = updateCommands[me.install];
-  return (
-    <div className="pb-card pb-update">
-      <div className="pb-setting-text">
-        <b>PingBuddy {me.update} is out</b>
-        <span>
-          {command ? "Run this on your server to update. Your data and settings stay." : "Your data and settings stay."}{" "}
-          <span className="pb-links">
-            <a className="pb-link" href={`${repo}/releases/tag/${me.update}`} target="_blank" rel="noopener">What's new <ArrowUpRightIcon size={12} /></a>
-            <a className="pb-link" href={`${repo}#updating`} target="_blank" rel="noopener">{command ? "Other ways" : "How to update"} <ArrowUpRightIcon size={12} /></a>
-          </span>
-        </span>
+  const [state, setState] = useState<UpdateState>(me.update_error ? "failed" : "idle");
+  const [error, setError] = useState(me.update_error);
+
+  // Waits for the new version to answer, then loads its dashboard. The old
+  // one stops answering for a few seconds in between, so errors mean wait.
+  useEffect(() => {
+    if (state !== "updating" && state !== "slow") return;
+    const started = Date.now();
+    const timer = setInterval(async () => {
+      if (Date.now() - started > 3 * 60_000) setState("slow");
+      try {
+        const now = await api<Me>("GET", "/me");
+        if (now.version === me.update) {
+          sessionStorage.setItem("pb-updated", now.version);
+          location.reload();
+        } else if (now.update_error) {
+          setError(now.update_error);
+          setState("failed");
+        }
+      } catch {
+        // restarting
+      }
+    }, 2000);
+    return () => clearInterval(timer);
+  }, [state, me.update]);
+
+  async function update() {
+    try {
+      await api("POST", "/me/update");
+      setState("updating");
+    } catch (e) {
+      toast((e as Error).message, { tone: "danger" });
+    }
+  }
+
+  const links = (
+    <span className="pb-links">
+      <a className="pb-link" href={`${repo}/releases/tag/${me.update}`} target="_blank" rel="noopener">What's new <ArrowUpRightIcon size={12} /></a>
+      {!me.updater && <a className="pb-link" href={`${repo}#updating`} target="_blank" rel="noopener">{command ? "Other ways" : "How to update"} <ArrowUpRightIcon size={12} /></a>}
+    </span>
+  );
+  const manual = command && <div className="pb-code"><code>{command}</code><CopyButton value={command} size={14} /></div>;
+
+  if (state === "updating" || state === "slow") {
+    return (
+      <div className="pb-card pb-update" aria-live="polite">
+        <div className="pb-update-row">
+          <Pulse color="var(--sn-fg)" />
+          <div className="pb-setting-text">
+            <b>Updating to {me.update}…</b>
+            <span>{state === "slow" ? "This is taking longer than usual. If it's stuck, run this on your server:" : "PingBuddy restarts on the new version. It takes about a minute, and this page reloads by itself."}</span>
+          </div>
+        </div>
+        {state === "slow" && manual}
       </div>
-      {command && <div className="pb-code"><code>{command}</code><CopyButton value={command} size={14} /></div>}
+    );
+  }
+
+  if (!me.updater) {
+    return (
+      <div className="pb-card pb-update">
+        <div className="pb-setting-text">
+          <b>PingBuddy {me.update} is out</b>
+          <span>
+            {me.install === "script" ? "Run this on your server to update. It also lets you update from here next time." : command ? "Run this on your server to update. Your data and settings stay." : "Your data and settings stay."}{" "}
+            {links}
+          </span>
+        </div>
+        {manual}
+      </div>
+    );
+  }
+
+  return (
+    <div className="pb-card pb-update" aria-live="polite">
+      <div className="pb-update-row">
+        <div className="pb-setting-text">
+          <b>{state === "failed" ? `The update to ${me.update} didn't work` : `PingBuddy ${me.update} is out`}</b>
+          <span>
+            {state === "failed" ? <><span data-tone="danger">{error}</span> You're still on {me.version}.</> : "Your data and settings stay."}{" "}
+            {links}
+          </span>
+        </div>
+        <Button size="sm" variant={state === "failed" ? "secondary" : "primary"} onClick={update}>{state === "failed" ? "Try again" : "Update"}</Button>
+      </div>
+      {state === "failed" && manual && <details className="pb-update-manual"><summary>Update by hand instead</summary>{manual}</details>}
     </div>
   );
 }

@@ -194,9 +194,11 @@ Your monitors, history and settings carry over: PingBuddy updates its database o
 
 - **Docker Compose:** `docker compose pull && docker compose up -d`
 - **Docker:** `docker pull ghcr.io/snowztech/pingbuddy`, then remove the container and run the same `docker run` again. The `pingbuddy` volume keeps your data.
-- **Install script:** run it again. It keeps your settings in `/etc/pingbuddy/pingbuddy.env`.
+- **Install script:** press **Update** in Settings. Or run the script again: it keeps your settings in `/etc/pingbuddy/pingbuddy.env`.
 
-When a new version is out, Settings says so and shows the command for your install. To know, PingBuddy asks GitHub once a day. You can turn that off in Settings.
+When a new version is out, Settings says so. To know, PingBuddy asks GitHub once a day. You can turn that off in Settings.
+
+**Update** runs the same install script for you. PingBuddy runs as its own user and can't replace itself, so the script installs a small root helper, `pingbuddy-update.path`, that waits for the dashboard to ask. The dashboard can only ask for the latest release. It can't pick a version or a URL. If the new version doesn't start, the script puts the old one back. Installs from before 0.1.4 get the button after one more update by hand.
 
 ## Your data
 

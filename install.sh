@@ -3,7 +3,8 @@
 #
 #   curl -fsSL https://raw.githubusercontent.com/snowztech/pingbuddy/main/install.sh | sh
 #
-# On Linux with systemd it also runs PingBuddy as a service that starts on boot.
+# On Linux with systemd it also runs PingBuddy as a service that starts on boot,
+# and adds a helper so the dashboard's Update button can run this script.
 # Run it again to upgrade. PINGBUDDY_VERSION=v1.2.3 picks a version.
 #
 # With a domain pointed at the server, PingBuddy handles HTTPS itself:
@@ -55,6 +56,8 @@ curl -fsSL "$url/checksums.txt" -o "$tmp/checksums.txt" || fail "couldn't downlo
 ) >/dev/null 2>&1 || fail "the download doesn't match its checksum, try again"
 tar -xzf "$tmp/$name" -C "$tmp"
 old=$("$bin_dir/pingbuddy" version 2>/dev/null || true)
+# Kept to go back to if the new version doesn't start.
+[ -z "$old" ] || cp "$bin_dir/pingbuddy" "$tmp/previous"
 $sudo mkdir -p "$bin_dir"
 $sudo install -m 755 "$tmp/pingbuddy" "$bin_dir/pingbuddy"
 new=$("$bin_dir/pingbuddy" version)
@@ -160,8 +163,53 @@ ReadWritePaths=$data_dir
 [Install]
 WantedBy=multi-user.target
 EOF
+# The Update button in the dashboard leaves a file in the data folder. This
+# helper sees it and runs this script as root, which the service can't do.
+# The dashboard can only ask: what gets installed is the latest release, as
+# by hand. When that goes wrong, the output goes in update-failed for the
+# dashboard to show.
+cat >"$tmp/update" <<EOF
+#!/bin/sh
+set -u
+rm -f $data_dir/update-requested $data_dir/update-failed
+script=\$(mktemp) out=\$(mktemp)
+trap 'rm -f "\$script" "\$out"' EXIT
+if ! curl -fsSL https://raw.githubusercontent.com/$repo/main/install.sh -o "\$script" 2>"\$out"; then
+  echo "pingbuddy: couldn't download the update, check the server can reach GitHub" >>"\$out"
+elif sh "\$script" >"\$out" 2>&1; then
+  cat "\$out"
+  exit 0
+fi
+cat "\$out"
+install -o root -g pingbuddy -m 640 "\$out" $data_dir/update-failed
+exit 1
+EOF
+# install puts a new file in place instead of writing into the old one, which
+# matters when this script runs from the helper it replaces.
+$sudo install -d -m 755 /usr/local/lib/pingbuddy
+$sudo install -m 755 "$tmp/update" /usr/local/lib/pingbuddy/update
+$sudo tee /etc/systemd/system/pingbuddy-update.service >/dev/null <<EOF
+[Unit]
+Description=Update PingBuddy, asked from its dashboard
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/pingbuddy/update
+EOF
+$sudo tee /etc/systemd/system/pingbuddy-update.path >/dev/null <<EOF
+[Unit]
+Description=Wait for an update request from the PingBuddy dashboard
+
+[Path]
+PathExists=$data_dir/update-requested
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
 $sudo systemctl daemon-reload
 $sudo systemctl enable pingbuddy >/dev/null 2>&1
+$sudo systemctl enable --now pingbuddy-update.path >/dev/null 2>&1
 started=$(date '+%Y-%m-%d %H:%M:%S')
 $sudo systemctl reset-failed pingbuddy 2>/dev/null || true
 $sudo systemctl restart pingbuddy || true
@@ -184,7 +232,13 @@ sleep 1
 if ! $sudo systemctl is-active --quiet pingbuddy; then
   say "PingBuddy didn't start. The last lines of its log:"
   $sudo journalctl -u pingbuddy --no-pager -n 5 -o cat
-  exit 1
+  if [ -f "$tmp/previous" ] && [ "$old" != "$new" ]; then
+    $sudo install -m 755 "$tmp/previous" "$bin_dir/pingbuddy"
+    $sudo systemctl reset-failed pingbuddy 2>/dev/null || true
+    $sudo systemctl restart pingbuddy || true
+    fail "PingBuddy $new didn't start, so $old is back. Its log: journalctl -u pingbuddy"
+  fi
+  fail "PingBuddy didn't start. Its log: journalctl -u pingbuddy"
 fi
 if [ -n "$code" ]; then
   say "PingBuddy is running. Open $address and create your account"
