@@ -114,8 +114,6 @@ Everything else is at [pingbuddy.snowztech.com/docs](https://pingbuddy.snowztech
 - [Updating](https://pingbuddy.snowztech.com/docs#updating), [backups and your data](https://pingbuddy.snowztech.com/docs#data), [configuration](https://pingbuddy.snowztech.com/docs#configuration)
 - [If something's off](https://pingbuddy.snowztech.com/docs#troubleshooting)
 
-The site lives in [`site/`](site), so a fix to the docs is a pull request like any other.
-
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). Ideas and bugs go in [issues](https://github.com/snowztech/pingbuddy/issues).

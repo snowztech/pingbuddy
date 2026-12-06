@@ -41,6 +41,14 @@ Docs, comments and PRs are short and plain.
 
 AI tools are welcome. You're responsible for what they write: read it, trim it and test it before you open the PR.
 
+## Website and docs
+
+[pingbuddy.snowztech.com](https://pingbuddy.snowztech.com) is the `site/` folder: plain HTML on [@snowztech/ui-css](https://www.npmjs.com/package/@snowztech/ui-css), no build step. The docs are `site/docs.html`. Spotted a mistake? Fix it there and open a PR.
+
+To preview, run `python3 -m http.server -d site 8000` and open `http://localhost:8000/docs.html`. When it's merged to main, the Site workflow publishes it.
+
+A change people would notice in the dashboard should update the docs in the same PR.
+
 ## Where to start
 
 Issues labeled [good first issue](https://github.com/snowztech/pingbuddy/labels/good%20first%20issue) are small and well scoped. A new notification channel is a good first PR once the `Notifier` interface lands.
