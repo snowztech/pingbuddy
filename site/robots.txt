@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://pingbuddy.snowztech.com/sitemap.xml

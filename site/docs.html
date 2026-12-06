@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en" data-theme="system" data-sn-mode="powder" data-sn-accent="neutral">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PingBuddy docs: install, alerts, status pages and updates</title>
+  <meta name="description" content="Install PingBuddy on a server or with Docker, set up alerts, watch sites, catch missed cron jobs, run status pages on your own domain, update and back up.">
+  <link rel="canonical" href="https://pingbuddy.snowztech.com/docs">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="PingBuddy">
+  <meta property="og:url" content="https://pingbuddy.snowztech.com/docs">
+  <meta property="og:title" content="PingBuddy docs">
+  <meta property="og:description" content="Install PingBuddy, set up alerts, status pages, updates and backups.">
+  <meta property="og:image" content="https://pingbuddy.snowztech.com/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <script>
+    // Before the first paint, so a picked theme never flashes the other one.
+    try { const t = localStorage.getItem("theme"); if (t === "light") document.documentElement.dataset.theme = "light"; if (t === "dark") document.documentElement.removeAttribute("data-theme"); } catch {}
+  </script>
+  <link rel="preload" href="https://cdn.jsdelivr.net/npm/@snowztech/ui-css@0.13/dist/fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@snowztech/ui-css@0.13/dist/fonts.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@snowztech/ui-css@0.13/dist/snowztech-ui.min.css">
+  <link rel="stylesheet" href="/site.css">
+  <style>
+    .sn-toc-layout { padding-top: 40px; }
+    .sn-toc-layout > header { margin-bottom: 40px; }
+    h1 { margin: 0 0 12px; font-size: clamp(30px, 5vw, 40px); letter-spacing: -0.03em; font-weight: 600; }
+    .sn-prose section + section { margin-top: 64px; padding-top: 48px; border-top: 1px solid var(--sn-border-subtle); }
+    .sn-prose :is(section, h3[id]) { scroll-margin-top: 24px; }
+    .sn-prose h2 { margin-top: 0; }
+    .sn-prose .shot { margin: 8px 0 24px; }
+    .sn-prose table { width: 100%; }
+    .sn-prose td:first-child code { white-space: nowrap; }
+    .sn-prose .sn-code pre { margin: 0; }
+    /* On a phone, long commands wrap instead of hiding their end off screen. */
+    @media (max-width: 600px) { .sn-prose pre code { white-space: pre-wrap; overflow-wrap: anywhere; } }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#content">Skip to the docs</a>
+  <div class="sn-container">
+    <header class="sn-header">
+      <a class="sn-brand" href="/"><img class="on-light" src="/img/logo-light.svg" alt=""><img class="on-dark" src="/img/logo-dark.svg" alt="">PingBuddy</a>
+      <nav class="sn-nav" aria-label="Site"><a href="/docs" aria-current="page">Docs</a><a href="https://github.com/snowztech/pingbuddy">GitHub</a><a class="get" href="#install">Install</a>
+        <button class="sn-theme-toggle" data-sn-theme-toggle aria-label="Switch between light and dark"><span class="sn-theme-toggle__indicator"></span></button>
+      </nav>
+    </header>
+  </div>
+
+  <main class="sn-container sn-toc-layout">
+    <header>
+      <h1>PingBuddy docs</h1>
+      <p class="sn-lede">Install it, get your first alert, and keep it running.</p>
+    </header>
+
+    <nav class="sn-toc" data-sn-toc aria-label="On this page">
+      <details>
+        <summary>On this page</summary>
+        <ul>
+          <li><a href="#install">Install</a></li>
+          <li><a href="#other-installs">Other ways to install</a></li>
+          <li><a href="#proxy">Behind your proxy</a></li>
+          <li><a href="#alerts">Alerts</a></li>
+          <li><a href="#monitors">Monitors</a></li>
+          <li><a href="#heartbeats">Heartbeats</a></li>
+          <li><a href="#jobs">Scheduled jobs</a></li>
+          <li><a href="#status-pages">Status pages</a></li>
+          <li><a href="#updating">Updating</a></li>
+          <li><a href="#data">Your data</a></li>
+          <li><a href="#configuration">Configuration</a></li>
+          <li><a href="#troubleshooting">If something's off</a></li>
+          <li><a href="#who-watches">Who watches PingBuddy?</a></li>
+        </ul>
+      </details>
+    </nav>
+
+    <article class="sn-prose" id="content">
+      <section id="install">
+        <h2>Install</h2>
+        <p>You need a Linux server, like a small VPS, and a domain or subdomain for PingBuddy, like <code>pingbuddy.example.com</code>. No domain yet? That works too, see the end of this part.</p>
+        <ol>
+          <li><strong>Point the domain at the server.</strong> Where you manage the domain, add an <code>A</code> record: name <code>pingbuddy</code>, value your server's IP address. That's the address you SSH into, also shown in your host's dashboard.</li>
+          <li><strong>Install it</strong> on the server:
+            <figure class="sn-code">
+              <figcaption class="sn-code__bar"><span class="sn-code__name">on your server</span><button class="sn-copy-btn" data-sn-copy aria-label="Copy"></button></figcaption>
+              <pre><code>curl -fsSL https://pingbuddy.snowztech.com/install.sh | DOMAIN=pingbuddy.example.com sh</code></pre>
+            </figure>
+            It runs PingBuddy as a service that starts on boot, and prints a <strong>setup code</strong>. Other apps already on the server? It notices their proxy and tells you the one line to add to it.</li>
+          <li><strong>Create your account.</strong> Open <code>https://pingbuddy.example.com</code> and enter the setup code. The very first visit takes a few seconds while PingBuddy gets its HTTPS certificate from Let's Encrypt.</li>
+          <li><strong>Add an alert channel</strong> under Settings → Alerts, and press <strong>Test</strong>.</li>
+          <li><strong>Watch your sites</strong> on Monitors, and add your cron jobs under Jobs.</li>
+        </ol>
+        <p>The setup code keeps anyone who finds your server first from claiming it.</p>
+        <p><strong>Without a domain</strong>, leave <code>DOMAIN=</code> out and open <code>http://your-server:8080</code>. To add a domain later, run the same command again with <code>DOMAIN=</code>. On macOS the script installs the binary only, and tells you how to start it.</p>
+        <p>The script installs the latest release, checks its checksum, and runs it as its own <code>pingbuddy</code> user. <a href="https://github.com/snowztech/pingbuddy/blob/main/install.sh">Read it</a> before you run it, if you like.</p>
+      </section>
+
+      <section id="other-installs">
+        <h2>Other ways to install</h2>
+        <h3 id="compose">Docker Compose</h3>
+        <p>This is also how Coolify and Dokploy run it.</p>
+        <pre><code>curl -O https://raw.githubusercontent.com/snowztech/pingbuddy/main/compose.yaml
+docker compose up -d</code></pre>
+        <p>Open <code>http://your-server:8080</code>. The setup code is in <code>docker compose logs pingbuddy</code>.</p>
+        <ul>
+          <li><strong>Your own domain:</strong> put <code>DOMAIN=pingbuddy.example.com</code> in an <code>.env</code> file next to <code>compose.yaml</code>, and switch its ports to <code>80:80</code> and <code>443:443</code>.</li>
+          <li><strong>Coolify or Dokploy:</strong> set the domain in their dashboard and leave <code>DOMAIN</code> out. They handle HTTPS.</li>
+        </ul>
+        <h3 id="docker">Docker</h3>
+        <pre><code>docker run -d --name pingbuddy -p 8080:8080 -v pingbuddy:/data ghcr.io/snowztech/pingbuddy</code></pre>
+        <p>With your own domain and HTTPS:</p>
+        <pre><code>docker run -d --name pingbuddy -p 80:80 -p 443:443 -e DOMAIN=pingbuddy.example.com -v pingbuddy:/data ghcr.io/snowztech/pingbuddy</code></pre>
+        <p>The setup code is in <code>docker logs pingbuddy</code>.</p>
+        <h3 id="source">From source</h3>
+        <p>You need Go 1.26 or later, and Node 24 for the dashboard.</p>
+        <pre><code>git clone https://github.com/snowztech/pingbuddy &amp;&amp; cd pingbuddy
+make build &amp;&amp; bin/pingbuddy</code></pre>
+      </section>
+
+      <section id="proxy">
+        <h2>Behind your proxy</h2>
+        <p>If Caddy, Traefik or nginx already uses ports 80 and 443, leave <code>DOMAIN</code> out and point the proxy at port 8080. With <a href="https://caddyserver.com">Caddy</a>, this is the whole <code>Caddyfile</code>:</p>
+        <pre><code>pingbuddy.example.com {
+	reverse_proxy localhost:8080
+}</code></pre>
+        <p>The install script does this check for you: when another program holds those ports, it sets PingBuddy up behind it and prints what to add.</p>
+      </section>
+
+      <section id="alerts">
+        <h2>Alerts</h2>
+        <p>Set this up first, or nobody hears about an outage. Under Settings → Alerts, add Discord, Slack, email or any webhook, and press <strong>Test</strong> to see it arrive. Every monitor alerts all channels unless you pick some in its settings.</p>
+        <p>Your first email channel also asks how PingBuddy should send it: a <a href="https://resend.com">Resend</a> API key, or any SMTP server. It sends a test email before saving, so a wrong key shows up right away. Change it later in Settings → Email. The same setup sends password reset codes.</p>
+        <p>A <strong>webhook</strong> gets a JSON <code>POST</code> for each alert, to wire PingBuddy into anything else.</p>
+      </section>
+
+      <section id="monitors">
+        <h2>Monitors</h2>
+        <p>Paste a URL and press <strong>Watch</strong>. Paste several at once to add them all. PingBuddy checks each one every 5 minutes, or anywhere from every minute to once a day. It says a site is down only after a few failed tries in a row, sends one alert per outage, and another when it's back.</p>
+        <p>In a monitor's settings you can also ask for a status code and for text the page must contain.</p>
+        <img class="shot on-light" src="/img/monitor-light.png" loading="lazy" alt="One monitor: uptime over 24 hours, 7 and 30 days, a response time chart and 90 days of history">
+          <img class="shot on-dark" src="/img/monitor-dark.png" loading="lazy" alt="One monitor: uptime over 24 hours, 7 and 30 days, a response time chart and 90 days of history">
+        <h3 id="certificates">Certificates</h3>
+        <p>For an <code>https://</code> site it also watches the certificate. You get a warning 14 days before it expires, and again at 3. Certificates that renew themselves, like Let's Encrypt's, renew about a month ahead, so a warning means the renewal is stuck.</p>
+      </section>
+
+      <section id="heartbeats">
+        <h2>Heartbeats</h2>
+        <p>For a cron job or script PingBuddy can't call, flip it around: the job pings PingBuddy each time it works. Under <strong>Jobs</strong>, choose <strong>Add job</strong>, then <strong>Wait for a ping</strong>. Pick the same schedule as the job and how late it may run. PingBuddy gives you a command to add to the end of the job's line:</p>
+        <pre><code>0 3 * * *  /usr/local/bin/backup.sh &amp;&amp; curl -fsS -m 10 --retry 3 https://pingbuddy.example.com/ping/&lt;token&gt;</code></pre>
+        <p>The <code>&amp;&amp;</code> means a failed run doesn't ping. A missed ping alerts every channel, and the next ping tells you it works again.</p>
+      </section>
+
+      <section id="jobs">
+        <h2>Scheduled jobs</h2>
+        <p>Under <strong>Jobs</strong>, choose <strong>Add job</strong>, then <strong>Call a URL</strong>. PingBuddy calls it on the schedule you pick, as a <code>GET</code> or a <code>POST</code> with a body and headers like <code>Authorization</code>. It keeps the last 100 runs, and alerts every channel when a run fails.</p>
+        <img class="shot on-light" src="/img/jobs-light.png" loading="lazy" alt="The Jobs page: scheduled POST and GET calls with their last status, and a nightly backup that pings in">
+          <img class="shot on-dark" src="/img/jobs-dark.png" loading="lazy" alt="The Jobs page: scheduled POST and GET calls with their last status, and a nightly backup that pings in">
+      </section>
+
+      <section id="status-pages">
+        <h2>Status pages</h2>
+        <p>Under <strong>Status</strong>, make a page and pick the monitors it shows. Visitors see each service's status and 90 days of history, never your URLs or errors. A page lives at <code>/status/&lt;address&gt;</code> on your PingBuddy.</p>
+        <h3 id="domain">On your own domain</h3>
+        <p>To put a page on its own domain, like <code>status.acme.com</code>, fill in the page's <strong>Domain</strong> section and save. It then shows you the DNS record to add, and the line for your proxy if you use one. When PingBuddy does HTTPS, the DNS record is all it takes. <strong>Check domain</strong> tells you what's left, or that it's working.</p>
+        <p>On that domain, visitors only ever see the status page, never your dashboard.</p>
+        <img class="shot on-light" src="/img/domain-light.png" loading="lazy" alt="Putting a status page on status.acme.com: one CNAME record to add, then PingBuddy gets the HTTPS certificate">
+          <img class="shot on-dark" src="/img/domain-dark.png" loading="lazy" alt="Putting a status page on status.acme.com: one CNAME record to add, then PingBuddy gets the HTTPS certificate">
+        <h3 id="badge">Badge</h3>
+        <p>Each page has a badge that shows its status live, for a README or a website. The page's <strong>README badge</strong> section has the Markdown ready to copy.</p>
+      </section>
+
+      <section id="updating">
+        <h2>Updating</h2>
+        <p>Your monitors, history and settings carry over: PingBuddy updates its database on start. <a href="https://github.com/snowztech/pingbuddy/releases">Release notes</a> say what changed.</p>
+        <ul>
+          <li><strong>Install script:</strong> press <strong>Update</strong> in Settings. Or run the script again: it keeps your settings in <code>/etc/pingbuddy/pingbuddy.env</code>.</li>
+          <li><strong>Docker Compose:</strong> <code>docker compose pull &amp;&amp; docker compose up -d</code></li>
+          <li><strong>Docker:</strong> <code>docker pull ghcr.io/snowztech/pingbuddy</code>, then remove the container and run the same <code>docker run</code> again. The <code>pingbuddy</code> volume keeps your data.</li>
+        </ul>
+        <p>When a new version is out, Settings says so. To know, PingBuddy asks GitHub once a day. You can turn that off in Settings.</p>
+        <p><strong>How Update works.</strong> PingBuddy runs as its own user and can't replace itself, so the install script adds a small root helper, <code>pingbuddy-update.path</code>, that waits for the dashboard to ask. The dashboard can only ask for the latest release. It can't pick a version or a URL. If the new version doesn't start, the script puts the old one back. Installs from before 0.1.4 get the button after one more update by hand.</p>
+      </section>
+
+      <section id="data">
+        <h2>Your data</h2>
+        <p>Everything PingBuddy knows is in one SQLite file, <code>pingbuddy.db</code> in <code>DATA_DIR</code>. Settings → Data shows how big it is and how far back it goes.</p>
+        <ul>
+          <li><strong>History</strong> is kept for 90 days by default. Pick 7 days to a year in Settings. Older checks and job runs are deleted every hour.</li>
+          <li><strong>Restore:</strong> stop PingBuddy, put the backup in <code>DATA_DIR</code> as <code>pingbuddy.db</code>, and start it again.</li>
+          <li><strong>Start fresh:</strong> Settings → Delete all history wipes every check and job run but keeps your monitors, jobs and channels. A single monitor has Clear history in its menu.</li>
+          <li><strong>Move it:</strong> stop PingBuddy, move the folder, point <code>DATA_DIR</code> at the new place, start it again.</li>
+        </ul>
+        <h3 id="backups">Backups</h3>
+        <p>Settings → Download backup gives you a copy that's safe to take while PingBuddy runs. For a nightly backup, run the same thing from cron:</p>
+        <pre><code># Docker
+docker exec pingbuddy pingbuddy backup /data/backup-$(date +%F).db
+# Binary, with the same DATA_DIR the server uses
+DATA_DIR=/var/lib/pingbuddy pingbuddy backup /backups/pingbuddy-$(date +%F).db</code></pre>
+        <p>Copying the folder by hand works too, but only while PingBuddy is stopped.</p>
+      </section>
+
+      <section id="configuration">
+        <h2>Configuration</h2>
+        <p>Everything has a default, so none of these are needed to start. With Compose they go in an <code>.env</code> file next to <code>compose.yaml</code>, see <a href="https://github.com/snowztech/pingbuddy/blob/main/.env.example">.env.example</a>. With the install script they're in <code>/etc/pingbuddy/pingbuddy.env</code>; restart with <code>sudo systemctl restart pingbuddy</code> after a change.</p>
+        <table class="sn-table">
+          <thead><tr><th>Variable</th><th>Default</th><th>What it does</th></tr></thead>
+          <tbody>
+            <tr><td><code>DOMAIN</code></td><td></td><td>Your dashboard's domain, when PingBuddy does HTTPS itself on ports 80 and 443. Leave it out behind a proxy.</td></tr>
+            <tr><td><code>PORT</code></td><td><code>8080</code></td><td>Port the dashboard listens on, when <code>DOMAIN</code> isn't set.</td></tr>
+            <tr><td><code>DATA_DIR</code></td><td><code>data</code>, <code>/data</code> in Docker</td><td>Where <code>pingbuddy.db</code> lives. Back up this folder.</td></tr>
+            <tr><td><code>EMAIL_FROM</code></td><td></td><td>Address email alerts and reset codes come from, like <code>alerts@your-domain.com</code>.</td></tr>
+            <tr><td><code>RESEND_API_KEY</code></td><td></td><td>Send email through <a href="https://resend.com">Resend</a>. The easiest way to get email working.</td></tr>
+            <tr><td><code>SMTP_HOST</code></td><td></td><td>Or send through any SMTP server instead.</td></tr>
+            <tr><td><code>SMTP_PORT</code></td><td><code>587</code></td><td><code>587</code> for STARTTLS, <code>465</code> for TLS.</td></tr>
+            <tr><td><code>SMTP_USERNAME</code>, <code>SMTP_PASSWORD</code></td><td></td><td>SMTP login.</td></tr>
+          </tbody>
+        </table>
+        <p>Email is optional, and easier to set up from the dashboard (Settings → Email). These variables are for setting it up ahead of time. When they're set, they win over the dashboard. Without email, PingBuddy still alerts on Discord, Slack and webhooks, and a password reset code shows up in its log.</p>
+      </section>
+
+      <section id="troubleshooting">
+        <h2>If something's off</h2>
+        <p>Start with the log: <code>journalctl -u pingbuddy</code> with the install script, <code>docker logs pingbuddy</code> with Docker, or the logs tab in Coolify and Dokploy. Settings → Logs shows it too, once you can sign in.</p>
+        <ul>
+          <li><strong>The page doesn't open.</strong> Check the DNS record points at your server's IP. A new record can take a few minutes. Then check a firewall isn't blocking ports 80 and 443 (8080 without a domain). With <code>ufw</code>: <code>sudo ufw allow 80,443/tcp</code>. Some hosts also have a firewall in their dashboard.</li>
+          <li><strong>The browser says the connection isn't secure.</strong> PingBuddy gets its certificate on the first visit, which needs the DNS record in place and port 80 open. Its log says what went wrong. Fix that first: Let's Encrypt only allows a few failed tries per hour.</li>
+          <li><strong>Using Cloudflare?</strong> Set the record to <strong>DNS only</strong> (grey cloud). PingBuddy does HTTPS itself, and Cloudflare's proxy can block its certificate.</li>
+          <li><strong>The domain also has an <code>AAAA</code> record</strong> that points somewhere else? Let's Encrypt tries IPv6 first. Remove it, or point it at this server too.</li>
+          <li><strong>"port 80 is already in use".</strong> Another proxy runs on the server. With the install script, run it again: it sets PingBuddy up behind that proxy and says what to add. With Docker, leave <code>DOMAIN</code> out and put PingBuddy <a href="#proxy">behind that proxy</a>.</li>
+          <li><strong>No alerts arrive.</strong> Press <strong>Test</strong> on the channel in Settings. A failed send also shows in the log.</li>
+          <li><strong>Lost the setup code.</strong> It's in the log. Restarting PingBuddy prints a new one.</li>
+          <li><strong>Forgot your password.</strong> Click <strong>Forgot password?</strong> on the sign-in page. The reset code goes to your email if email is set up, and always to the log. No access to either? <code>pingbuddy reset-password</code> on the server prints a new password.</li>
+        </ul>
+        <p>Still stuck? <a href="https://github.com/snowztech/pingbuddy/issues/new">Open an issue</a> with the last lines of the log.</p>
+      </section>
+
+      <section id="who-watches">
+        <h2>Who watches PingBuddy?</h2>
+        <p>If the server running PingBuddy goes down, it can't tell you. Two ways to cover that:</p>
+        <ul>
+          <li>Make a scheduled job that calls a heartbeat service, like <a href="https://healthchecks.io">healthchecks.io</a>, every minute. When the calls stop, it alerts you.</li>
+          <li>Point another uptime service at <code>https://pingbuddy.example.com/healthz</code>. It answers <code>ok</code>, or <code>503</code> when PingBuddy can't read its database.</li>
+        </ul>
+      </section>
+    </article>
+  </main>
+
+  <div class="sn-container">
+    <footer class="sn-footer">
+      <div class="sn-footer__top">
+        <div>
+          <a class="sn-brand" href="/"><img class="on-light" src="/img/logo-light.svg" alt=""><img class="on-dark" src="/img/logo-dark.svg" alt="">PingBuddy</a>
+          <p>Uptime checks and cron monitoring, on your own server.</p>
+        </div>
+        <nav class="sn-footer__cols" aria-label="Footer">
+          <div><h2>Product</h2><ul><li><a href="/docs">Docs</a></li><li><a href="/docs#install">Install</a></li><li><a href="https://github.com/snowztech/pingbuddy/blob/main/CHANGELOG.md">Changelog</a></li></ul></div>
+          <div><h2>Community</h2><ul><li><a href="https://github.com/snowztech/pingbuddy">GitHub</a></li><li><a href="https://github.com/snowztech/pingbuddy/issues">Issues</a></li></ul></div>
+        </nav>
+      </div>
+      <div class="sn-footer__legal">
+        <span>© 2026 Lucas Neves Pereira, <a href="https://snowztech.com">snowztech</a></span>
+        <span><a href="https://github.com/snowztech/pingbuddy/blob/main/LICENSE">MIT</a></span>
+      </div>
+    </footer>
+  </div>
+  <script type="module" src="https://cdn.jsdelivr.net/npm/@snowztech/ui-js@0.13/dist/snowztech-ui.esm.js"></script>
+</body>
+</html>

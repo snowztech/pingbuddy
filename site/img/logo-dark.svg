@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="PingBuddy">
+  <title>PingBuddy</title>
+  <!-- For dark backgrounds: a light tile, like the app in dark mode. -->
+  <rect x="24" y="24" width="208" height="208" rx="48" fill="#fafafa"/>
+  <!-- Dashed on the way down, solid on the way back up. -->
+  <g fill="none" stroke="#0a0a0a" stroke-width="16" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M128 66 A62 62 0 1 1 106.8 186.3"/>
+    <path d="M80.5 167.9 A62 62 0 0 1 77.8 164.4"/><path d="M66.6 136.6 A62 62 0 0 1 66.2 132.3"/><path d="M71.4 102.8 A62 62 0 0 1 73.3 98.9"/><path d="M93.3 76.6 A62 62 0 0 1 97.0 74.3"/>
+    <path d="M128 160V98M101 125L128 98L155 125"/>
+  </g>
+</svg>

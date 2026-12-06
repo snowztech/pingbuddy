@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en" data-theme="system" data-sn-mode="powder" data-sn-accent="neutral">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PingBuddy: self-hosted uptime checks and cron monitoring</title>
+  <meta name="description" content="PingBuddy checks your sites, notices when a cron job stops checking in, and calls URLs on a schedule. One free, open source binary on your own server, set up from the browser.">
+  <link rel="canonical" href="https://pingbuddy.snowztech.com/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="PingBuddy">
+  <meta property="og:url" content="https://pingbuddy.snowztech.com/">
+  <meta property="og:title" content="PingBuddy: self-hosted uptime checks and cron monitoring">
+  <meta property="og:description" content="Uptime checks and cron monitoring for your side projects, from one binary on your own server.">
+  <meta property="og:image" content="https://pingbuddy.snowztech.com/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <script>
+    // Before the first paint, so a picked theme never flashes the other one.
+    document.documentElement.classList.add("js");
+    try { const t = localStorage.getItem("theme"); if (t === "light") document.documentElement.dataset.theme = "light"; if (t === "dark") document.documentElement.removeAttribute("data-theme"); } catch {}
+  </script>
+  <link rel="preload" href="https://cdn.jsdelivr.net/npm/@snowztech/ui-css@0.13/dist/fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@snowztech/ui-css@0.13/dist/fonts.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@snowztech/ui-css@0.13/dist/snowztech-ui.min.css">
+  <link rel="stylesheet" href="/site.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "PingBuddy",
+    "description": "Self-hosted uptime checks, cron job monitoring and scheduled HTTP calls, in one binary with a web dashboard.",
+    "url": "https://pingbuddy.snowztech.com/",
+    "image": "https://pingbuddy.snowztech.com/og.png",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "Linux, macOS, Docker",
+    "license": "https://opensource.org/licenses/MIT",
+    "isAccessibleForFree": true,
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+    "author": { "@type": "Person", "name": "Lucas Neves Pereira" },
+    "sameAs": ["https://github.com/snowztech/pingbuddy"]
+  }
+  </script>
+  <style>
+    p { margin: 0; color: var(--sn-fg-muted); text-wrap: pretty; }
+    p + p { margin-top: 14px; }
+    code { font-family: var(--sn-font-mono); font-size: 0.9em; }
+
+    .intro { max-width: 680px; padding: 72px 0 40px; }
+    h1 { margin: 0 0 20px; font-size: clamp(30px, 4.6vw, 42px); line-height: 1.15; letter-spacing: -0.03em; font-weight: 600; text-wrap: balance; }
+    .intro .command { margin-top: 28px; }
+    .fine { margin-top: 12px; color: var(--sn-fg-subtle); font-size: var(--sn-text-sm); }
+    .fine a { color: var(--sn-fg-muted); text-underline-offset: 3px; }
+    .fine a:hover { color: var(--sn-fg); }
+
+    /* The rest reads like a manual: what it is on the left, how it works on the right. */
+    .part { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 16px 48px; padding: 48px 0; border-top: 1px solid var(--sn-border-subtle); }
+    .part:first-of-type { margin-top: 64px; }
+    .part h2 { margin: 0; font-size: var(--sn-text-md); font-weight: 600; letter-spacing: -0.01em; }
+    .part > div { max-width: 640px; }
+    .part pre:not(.command) { margin: 18px 0 0; padding: 14px 16px; overflow-x: auto; border: 1px solid var(--sn-border-subtle); border-radius: 8px; background: var(--sn-bg-inset); color: var(--sn-fg-muted); font: var(--sn-text-sm)/1.6 var(--sn-font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+    .part .shot { margin-top: 24px; }
+    .part .command { margin-top: 18px; }
+    .part ul { margin: 0; padding-left: 18px; color: var(--sn-fg-muted); }
+    .part li + li { margin-top: 6px; }
+    .part a { text-underline-offset: 3px; }
+
+    @media (max-width: 760px) {
+      .intro { padding-top: 40px; }
+      .part { grid-template-columns: minmax(0, 1fr); padding: 36px 0; }
+      .part:first-of-type { margin-top: 48px; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <div class="sn-container">
+    <header class="sn-header">
+      <a class="sn-brand" href="/"><img class="on-light" src="/img/logo-light.svg" alt=""><img class="on-dark" src="/img/logo-dark.svg" alt="">PingBuddy</a>
+      <nav class="sn-nav" aria-label="Site">
+        <a href="/docs">Docs</a><a href="https://github.com/snowztech/pingbuddy">GitHub</a><a class="get" href="/docs#install">Install</a>
+        <button class="sn-theme-toggle" data-sn-theme-toggle aria-label="Switch between light and dark"><span class="sn-theme-toggle__indicator"></span></button>
+      </nav>
+    </header>
+  </div>
+
+  <main id="main" class="sn-container">
+    <div class="intro">
+      <h1>Uptime checks and cron monitoring, on your own server.</h1>
+      <p>PingBuddy checks your sites and APIs, notices when a cron job stops checking in, and calls URLs on a schedule. When something breaks, it tells you on Discord, Slack, email or a webhook.</p>
+      <p>It's one Go binary with the dashboard built in. Your data stays in one SQLite file, on your server.</p>
+      <pre class="command"><code>curl -fsSL https://pingbuddy.snowztech.com/install.sh | sh</code><button class="sn-copy-btn" data-sn-copy="curl -fsSL https://pingbuddy.snowztech.com/install.sh | sh" aria-label="Copy the install command"></button></pre>
+      <p class="fine">Free and open source, MIT. Also runs with <a href="/docs#other-installs">Docker</a>. <a href="https://github.com/snowztech/pingbuddy">Source on GitHub</a>.</p>
+    </div>
+
+    <img class="shot crop wide-shot on-light" src="/img/monitors-light.png" alt="The Monitors page: four sites with their status, the last 24 hours of checks, uptime and response time">
+    <img class="shot crop wide-shot on-dark" src="/img/monitors-dark.png" alt="The Monitors page: four sites with their status, the last 24 hours of checks, uptime and response time">
+
+    <section class="part reveal" aria-labelledby="sites">
+      <h2 id="sites">Sites and APIs</h2>
+      <div>
+        <p>Paste a URL and press Watch. PingBuddy checks it every 5 minutes, or as often as every minute. It calls a site down only after a few failed tries in a row, and sends one alert per outage and another when it's back.</p>
+        <p>For <code>https://</code> sites it also watches the certificate, and warns you 14 and 3 days before it expires.</p>
+      </div>
+    </section>
+
+    <section class="part reveal" aria-labelledby="cron">
+      <h2 id="cron">Cron jobs</h2>
+      <div>
+        <p>For a job PingBuddy can't call, like a backup script, it works the other way round: the job pings PingBuddy when it's done. If the ping doesn't come in time, you hear about it.</p>
+        <pre>0 3 * * *  backup.sh &amp;&amp; curl -fsS https://pingbuddy.example.com/ping/&lt;token&gt;</pre>
+      </div>
+    </section>
+
+    <section class="part reveal" aria-labelledby="calls">
+      <h2 id="calls">Scheduled calls</h2>
+      <div>
+        <p>It can also be the cron. Pick a schedule and a URL, as a GET or a POST with a body and headers like <code>Authorization</code>. It keeps the last 100 runs and tells you when one fails.</p>
+      </div>
+    </section>
+
+    <section class="part reveal" aria-labelledby="status">
+      <h2 id="status">Status pages</h2>
+      <div>
+        <p>A public page for your users, with your logo and the services you pick. They see 90 days of history, never your URLs or errors. Put it on <code>status.yourapp.com</code> with one DNS record and PingBuddy gets the certificate. There's a badge for your README too.</p>
+        <img class="shot crop on-light" src="/img/status-page-light.png" loading="lazy" alt="A public status page with a company logo, one service down, and 90 days of history for each service">
+        <img class="shot crop on-dark" src="/img/status-page-dark.png" loading="lazy" alt="A public status page with a company logo, one service down, and 90 days of history for each service">
+      </div>
+    </section>
+
+    <section class="part reveal" aria-labelledby="setup">
+      <h2 id="setup">Set up from the browser</h2>
+      <div>
+        <p>No config file to start. Alert channels, email sending, custom domains and logs all live in Settings. Each channel has a Test button, so you see the alert arrive before you need it.</p>
+        <p>When a new version is out, Settings says so and Update installs it. If the new version doesn't start, the old one comes back. Backups are a download, or one command from cron.</p>
+      </div>
+    </section>
+
+    <section class="part reveal" aria-labelledby="limits">
+      <h2 id="limits">What it doesn't do</h2>
+      <div>
+        <ul>
+          <li>Only HTTP(S) checks. No ping, TCP or DNS. <a href="https://github.com/louislam/uptime-kuma">Uptime Kuma</a> covers those.</li>
+          <li>One account. No teams or roles.</li>
+          <li>It checks from the server it runs on, so it can't tell you when that server is down. The docs show <a href="/docs#who-watches">how to cover that</a>.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="part reveal" aria-labelledby="install">
+      <h2 id="install">Install</h2>
+      <div>
+        <p>On a Linux server, this runs PingBuddy as a service and prints the code to create your account. With a domain pointed at the server, add <code>DOMAIN=</code> and it gets its own HTTPS certificate.</p>
+        <pre class="command"><code>curl -fsSL https://pingbuddy.snowztech.com/install.sh | DOMAIN=pingbuddy.example.com sh</code><button class="sn-copy-btn" data-sn-copy="curl -fsSL https://pingbuddy.snowztech.com/install.sh | DOMAIN=pingbuddy.example.com sh" aria-label="Copy the install command"></button></pre>
+        <p class="fine"><a href="/docs#install">The docs</a> walk through it, with Docker, Compose and running behind your own proxy.</p>
+      </div>
+    </section>
+  </main>
+
+  <div class="sn-container">
+    <footer class="sn-footer">
+      <div class="sn-footer__top">
+        <div>
+          <a class="sn-brand" href="/"><img class="on-light" src="/img/logo-light.svg" alt=""><img class="on-dark" src="/img/logo-dark.svg" alt="">PingBuddy</a>
+          <p>Uptime checks and cron monitoring, on your own server.</p>
+        </div>
+        <nav class="sn-footer__cols" aria-label="Footer">
+          <div><h2>Product</h2><ul><li><a href="/docs">Docs</a></li><li><a href="/docs#install">Install</a></li><li><a href="https://github.com/snowztech/pingbuddy/blob/main/CHANGELOG.md">Changelog</a></li></ul></div>
+          <div><h2>Community</h2><ul><li><a href="https://github.com/snowztech/pingbuddy">GitHub</a></li><li><a href="https://github.com/snowztech/pingbuddy/issues">Issues</a></li></ul></div>
+        </nav>
+      </div>
+      <div class="sn-footer__legal">
+        <span>© 2026 Lucas Neves Pereira, <a href="https://snowztech.com">snowztech</a></span>
+        <span><a href="https://github.com/snowztech/pingbuddy/blob/main/LICENSE">MIT</a></span>
+      </div>
+    </footer>
+  </div>
+
+  <script src="/site.js"></script>
+  <script type="module" src="https://cdn.jsdelivr.net/npm/@snowztech/ui-js@0.13/dist/snowztech-ui.esm.js"></script>
+</body>
+</html>
