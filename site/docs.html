@@ -32,9 +32,10 @@
     .sn-prose .shot { margin: 8px 0 24px; }
     .sn-prose table { width: 100%; }
     .sn-prose td:first-child code { white-space: nowrap; }
-    .sn-prose .sn-code pre { margin: 0; }
-    /* Long commands wrap instead of hiding their end off screen. */
-    .sn-prose pre code { white-space: pre-wrap; overflow-wrap: anywhere; }
+    /* One size for every block. Commands are split by hand where they read,
+       so a line too long for a phone scrolls instead of breaking mid-URL. */
+    .sn-prose .sn-code pre { margin: 0; padding: 14px 16px; font-size: 14px; line-height: 1.7; white-space: pre; }
+    .sn-prose .sn-code pre code { font: inherit; }
   </style>
 </head>
 <body>
@@ -101,33 +102,48 @@
         <h2>Other ways to install</h2>
         <h3 id="compose">Docker Compose</h3>
         <p>This is also how Coolify and Dokploy run it.</p>
-        <pre><code>curl -O https://pingbuddy.snowztech.com/compose.yaml
+        <figure class="sn-code">
+          <figcaption class="sn-code__bar"><span class="sn-code__name">on your server</span><button class="sn-copy-btn" data-sn-copy aria-label="Copy"></button></figcaption>
+          <pre><code>curl -O https://pingbuddy.snowztech.com/compose.yaml
 docker compose up -d</code></pre>
+        </figure>
         <p>Open <code>http://your-server:8080</code>. The setup code is in <code>docker compose logs pingbuddy</code>.</p>
         <ul>
           <li><strong>Your own domain:</strong> put <code>DOMAIN=pingbuddy.example.com</code> in an <code>.env</code> file next to <code>compose.yaml</code>, and switch its ports to <code>80:80</code> and <code>443:443</code>.</li>
           <li><strong>Coolify or Dokploy:</strong> set the domain in their dashboard and leave <code>DOMAIN</code> out. They handle HTTPS.</li>
         </ul>
         <h3 id="docker">Docker</h3>
-        <pre><code>docker run -d --name pingbuddy -p 8080:8080 \
+        <figure class="sn-code">
+          <figcaption class="sn-code__bar"><span class="sn-code__name">on your server</span><button class="sn-copy-btn" data-sn-copy aria-label="Copy"></button></figcaption>
+          <pre><code>docker run -d --name pingbuddy -p 8080:8080 \
   -v pingbuddy:/data ghcr.io/snowztech/pingbuddy</code></pre>
+        </figure>
         <p>With your own domain and HTTPS:</p>
-        <pre><code>docker run -d --name pingbuddy -p 80:80 -p 443:443 \
+        <figure class="sn-code">
+          <figcaption class="sn-code__bar"><span class="sn-code__name">on your server</span><button class="sn-copy-btn" data-sn-copy aria-label="Copy"></button></figcaption>
+          <pre><code>docker run -d --name pingbuddy -p 80:80 -p 443:443 \
   -e DOMAIN=pingbuddy.example.com \
   -v pingbuddy:/data ghcr.io/snowztech/pingbuddy</code></pre>
+        </figure>
         <p>The setup code is in <code>docker logs pingbuddy</code>.</p>
         <h3 id="source">From source</h3>
         <p>You need Go 1.26 or later, and Node 24 for the dashboard.</p>
-        <pre><code>git clone https://github.com/snowztech/pingbuddy &amp;&amp; cd pingbuddy
+        <figure class="sn-code">
+          <figcaption class="sn-code__bar"><span class="sn-code__name">on your machine</span><button class="sn-copy-btn" data-sn-copy aria-label="Copy"></button></figcaption>
+          <pre><code>git clone https://github.com/snowztech/pingbuddy &amp;&amp; cd pingbuddy
 make build &amp;&amp; bin/pingbuddy</code></pre>
+        </figure>
       </section>
 
       <section id="proxy">
         <h2>Behind your proxy</h2>
         <p>If Caddy, Traefik or nginx already uses ports 80 and 443, leave <code>DOMAIN</code> out and point the proxy at port 8080. With <a href="https://caddyserver.com">Caddy</a>, this is the whole <code>Caddyfile</code>:</p>
-        <pre><code>pingbuddy.example.com {
+        <figure class="sn-code">
+          <figcaption class="sn-code__bar"><span class="sn-code__name">Caddyfile</span><button class="sn-copy-btn" data-sn-copy aria-label="Copy"></button></figcaption>
+          <pre><code>pingbuddy.example.com {
 	reverse_proxy localhost:8080
 }</code></pre>
+        </figure>
         <p>The install script does this check for you: when another program holds those ports, it sets PingBuddy up behind it and prints what to add.</p>
       </section>
 
@@ -151,7 +167,10 @@ make build &amp;&amp; bin/pingbuddy</code></pre>
       <section id="heartbeats">
         <h2>Heartbeats</h2>
         <p>For a cron job or script PingBuddy can't call, flip it around: the job pings PingBuddy each time it works. Under <strong>Jobs</strong>, choose <strong>Add job</strong>, then <strong>Wait for a ping</strong>. Pick the same schedule as the job and how late it may run. PingBuddy gives you a command to add to the end of the job's line:</p>
-        <pre><code>0 3 * * *  /usr/local/bin/backup.sh &amp;&amp; curl -fsS -m 10 --retry 3 https://pingbuddy.example.com/ping/&lt;token&gt;</code></pre>
+        <figure class="sn-code">
+          <figcaption class="sn-code__bar"><span class="sn-code__name">crontab</span><button class="sn-copy-btn" data-sn-copy aria-label="Copy"></button></figcaption>
+          <pre><code>0 3 * * *  /usr/local/bin/backup.sh &amp;&amp; curl -fsS -m 10 --retry 3 https://pingbuddy.example.com/ping/&lt;token&gt;</code></pre>
+        </figure>
         <p>The <code>&amp;&amp;</code> means a failed run doesn't ping. A missed ping alerts every channel, and the next ping tells you it works again.</p>
       </section>
 
@@ -196,11 +215,18 @@ make build &amp;&amp; bin/pingbuddy</code></pre>
           <li><strong>Move it:</strong> stop PingBuddy, move the folder, point <code>DATA_DIR</code> at the new place, start it again.</li>
         </ul>
         <h3 id="backups">Backups</h3>
-        <p>Settings → Download backup gives you a copy that's safe to take while PingBuddy runs. For a nightly backup, run the same thing from cron:</p>
-        <pre><code># Docker
-docker exec pingbuddy pingbuddy backup /data/backup-$(date +%F).db
-# Binary, with the same DATA_DIR the server uses
-DATA_DIR=/var/lib/pingbuddy pingbuddy backup /backups/pingbuddy-$(date +%F).db</code></pre>
+        <p>Settings → Download backup gives you a copy that's safe to take while PingBuddy runs. For a nightly backup, run the same thing from cron. With Docker:</p>
+        <figure class="sn-code">
+          <figcaption class="sn-code__bar"><span class="sn-code__name">on your server</span><button class="sn-copy-btn" data-sn-copy aria-label="Copy"></button></figcaption>
+          <pre><code>docker exec pingbuddy pingbuddy backup /data/backup-$(date +%F).db</code></pre>
+        </figure>
+        <p>With the install script, using the same <code>DATA_DIR</code> as the server:</p>
+        <figure class="sn-code">
+          <figcaption class="sn-code__bar"><span class="sn-code__name">on your server</span><button class="sn-copy-btn" data-sn-copy aria-label="Copy"></button></figcaption>
+          <pre><code>DATA_DIR=/var/lib/pingbuddy pingbuddy backup \
+  /backups/pingbuddy-$(date +%F).db</code></pre>
+        </figure>
+        <p>In a crontab, write each <code>%</code> as <code>\%</code>. Cron reads a bare <code>%</code> as the end of the line.</p>
         <p>Copying the folder by hand works too, but only while PingBuddy is stopped.</p>
       </section>
 

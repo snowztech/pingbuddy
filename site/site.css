@@ -13,8 +13,12 @@ img { max-width: 100%; }
 .sn-nav .get:hover { border-color: var(--sn-fg-muted); }
 
 pre.command { display: flex; align-items: center; gap: 12px; margin: 0; padding: 10px 10px 10px 16px; border: 1px solid var(--sn-border-strong); border-radius: 8px; background: var(--sn-bg-elev-1); }
-pre.command code { flex: 1; min-width: 0; overflow-x: auto; color: var(--sn-fg); font-family: var(--sn-font-mono); font-size: var(--sn-text-md); white-space: pre-wrap; overflow-wrap: anywhere; }
+pre.command code { flex: 1; min-width: 0; overflow-x: auto; color: var(--sn-fg); font-family: var(--sn-font-mono); font-size: var(--sn-text-md); white-space: pre; }
 pre.command .sn-copy-btn { flex-shrink: 0; }
+/* Landing commands hug their text, so copy sits right after it. The $ is never copied. */
+pre.command { width: fit-content; max-width: 100%; padding-right: 8px; }
+pre.command code { flex: initial; line-height: 1.6; }
+pre.command code::before { content: "$ "; color: var(--sn-fg-subtle); user-select: none; }
 
 .shot { display: block; width: 100%; height: auto; border: 1px solid var(--sn-border-strong); border-radius: 10px; }
 /* The status page shot goes on to its incidents. Beside the text, its bars are enough. */
@@ -34,9 +38,6 @@ pre.command .sn-copy-btn { flex-shrink: 0; }
 @media (prefers-reduced-motion: reduce) {
   .js .reveal { opacity: 1; transform: none; transition: none; }
 }
-
-/* Code next to 17px text: 13px reads too small, 15px keeps the gap without straining. */
-.sn-prose pre { font-size: var(--sn-text-md); line-height: 1.65; }
 
 /* Links inside text look like links. */
 p a, li a { text-decoration: underline; text-decoration-color: var(--sn-border-strong); text-underline-offset: 3px; transition: text-decoration-color var(--sn-transition); }
