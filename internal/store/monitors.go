@@ -15,17 +15,19 @@ const (
 )
 
 type Monitor struct {
-	ID              int64     `json:"id"`
-	URL             string    `json:"url"`
-	Name            string    `json:"name"` // what people call it, empty to show the URL
-	IntervalMinutes int       `json:"interval_minutes"`
-	ExpectStatus    int       `json:"expect_status"` // the only status that counts as up, like 200. Zero keeps the default set
-	ExpectBody      string    `json:"expect_body"`   // text the page must contain to count as up, like "ok"
-	Paused          bool      `json:"paused"`
-	AlertAll        bool      `json:"alert_all"` // alert every channel, including ones added later
-	Channels        []int64   `json:"channels"`  // the channels it alerts when AlertAll is off
-	Status          string    `json:"status"`
-	NextCheck       time.Time `json:"next_check"`
+	ID              int64      `json:"id"`
+	URL             string     `json:"url"`
+	Name            string     `json:"name"` // what people call it, empty to show the URL
+	IntervalMinutes int        `json:"interval_minutes"`
+	ExpectStatus    int        `json:"expect_status"` // the only status that counts as up, like 200. Zero keeps the default set
+	ExpectBody      string     `json:"expect_body"`   // text the page must contain to count as up, like "ok"
+	Paused          bool       `json:"paused"`
+	AlertAll        bool       `json:"alert_all"` // alert every channel, including ones added later
+	Channels        []int64    `json:"channels"`  // the channels it alerts when AlertAll is off
+	Status          string     `json:"status"`
+	NextCheck       time.Time  `json:"next_check"`
+	CertExpires     *time.Time `json:"cert_expires"` // when its TLS certificate expires, nil over plain http or before the first check
+	CertWarned      int        `json:"-"`            // the last expiry warning sent, in days before: 14, 3, or 0 for none
 
 	// Filled by Monitors and GetMonitor, from the checks.
 	LastCheck *Check `json:"last_check"`
@@ -91,7 +93,7 @@ func (s *Store) ClaimDueMonitors(ctx context.Context, now time.Time) ([]Monitor,
 	rows, err := s.db.QueryContext(ctx,
 		`UPDATE monitors SET next_check = ? + interval_minutes * 60
 		 WHERE paused = 0 AND next_check <= ?
-		 RETURNING id, url, name, interval_minutes, expect_status, expect_body, status`,
+		 RETURNING id, url, name, interval_minutes, expect_status, expect_body, status, cert_expires, cert_warned`,
 		now.Unix(), now.Unix())
 	if err != nil {
 		return nil, err
@@ -101,9 +103,11 @@ func (s *Store) ClaimDueMonitors(ctx context.Context, now time.Time) ([]Monitor,
 	var due []Monitor
 	for rows.Next() {
 		var m Monitor
-		if err := rows.Scan(&m.ID, &m.URL, &m.Name, &m.IntervalMinutes, &m.ExpectStatus, &m.ExpectBody, &m.Status); err != nil {
+		var cert int64
+		if err := rows.Scan(&m.ID, &m.URL, &m.Name, &m.IntervalMinutes, &m.ExpectStatus, &m.ExpectBody, &m.Status, &cert, &m.CertWarned); err != nil {
 			return nil, err
 		}
+		m.CertExpires = unixOrNil(cert)
 		due = append(due, m)
 	}
 	return due, rows.Err()
@@ -152,7 +156,7 @@ func (s *Store) GetMonitor(ctx context.Context, id int64, now time.Time) (Monito
 func (s *Store) monitors(ctx context.Context, now time.Time, id int64) ([]Monitor, error) {
 	day, week, month := now.Add(-24*time.Hour).Unix(), now.Add(-7*24*time.Hour).Unix(), now.Add(-30*24*time.Hour).Unix()
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT m.id, m.url, m.name, m.interval_minutes, m.expect_status, m.expect_body, m.paused, m.status, m.next_check,
+		SELECT m.id, m.url, m.name, m.interval_minutes, m.expect_status, m.expect_body, m.paused, m.status, m.next_check, m.cert_expires,
 		       m.alert_all, (SELECT group_concat(channel_id) FROM monitor_channels WHERE monitor_id = m.id),
 		       l.at, l.up, l.response_ms, l.error,
 		       (SELECT avg(up) * 100 FROM checks WHERE monitor_id = m.id AND at >= ?1),
@@ -170,18 +174,19 @@ func (s *Store) monitors(ctx context.Context, now time.Time, id int64) ([]Monito
 	list := []Monitor{}
 	for rows.Next() {
 		var m Monitor
-		var next int64
+		var next, cert int64
 		var at, responseMS sql.NullInt64
 		var up sql.NullBool
 		var lastErr sql.NullString
 		var d, w, mo sql.NullFloat64
 		var channels sql.NullString
-		if err := rows.Scan(&m.ID, &m.URL, &m.Name, &m.IntervalMinutes, &m.ExpectStatus, &m.ExpectBody, &m.Paused, &m.Status, &next,
+		if err := rows.Scan(&m.ID, &m.URL, &m.Name, &m.IntervalMinutes, &m.ExpectStatus, &m.ExpectBody, &m.Paused, &m.Status, &next, &cert,
 			&m.AlertAll, &channels,
 			&at, &up, &responseMS, &lastErr, &d, &w, &mo); err != nil {
 			return nil, err
 		}
 		m.NextCheck = time.Unix(next, 0)
+		m.CertExpires = unixOrNil(cert)
 		m.Channels = []int64{}
 		for _, id := range strings.Split(channels.String, ",") {
 			if n, err := strconv.ParseInt(id, 10, 64); err == nil {
@@ -197,6 +202,20 @@ func (s *Store) monitors(ctx context.Context, now time.Time, id int64) ([]Monito
 	return list, rows.Err()
 }
 
+// SetCert saves when a monitor's certificate expires and the last warning sent for it.
+func (s *Store) SetCert(ctx context.Context, id int64, expires time.Time, warned int) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE monitors SET cert_expires = ?, cert_warned = ? WHERE id = ?`, expires.Unix(), warned, id)
+	return err
+}
+
+func unixOrNil(sec int64) *time.Time {
+	if sec == 0 {
+		return nil
+	}
+	t := time.Unix(sec, 0)
+	return &t
+}
+
 // UpdateMonitor saves the settings of a monitor and checks it again soon.
 // A new URL starts over as pending, so the first check of it doesn't alert.
 func (s *Store) UpdateMonitor(ctx context.Context, m Monitor) error {
@@ -208,6 +227,8 @@ func (s *Store) UpdateMonitor(ctx context.Context, m Monitor) error {
 	res, err := tx.ExecContext(ctx, `
 		UPDATE monitors SET
 			status = CASE WHEN url = ?1 THEN status ELSE 'pending' END,
+			cert_expires = CASE WHEN url = ?1 THEN cert_expires ELSE 0 END,
+			cert_warned = CASE WHEN url = ?1 THEN cert_warned ELSE 0 END,
 			url = ?1, interval_minutes = ?2, expect_status = ?3, expect_body = ?4, paused = ?5, alert_all = ?6, next_check = unixepoch(), name = ?8
 		WHERE id = ?7`,
 		m.URL, m.IntervalMinutes, m.ExpectStatus, m.ExpectBody, m.Paused, m.AlertAll, m.ID, m.Name)

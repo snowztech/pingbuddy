@@ -14,7 +14,7 @@ func (w Webhook) Send(ctx context.Context, a Alert) error {
 	if a.Job {
 		kind = "job"
 	}
-	return postJSON(ctx, w.URL, map[string]any{
+	payload := map[string]any{
 		"kind":    kind,
 		"url":     a.URL,
 		"name":    a.Name,
@@ -23,5 +23,10 @@ func (w Webhook) Send(ctx context.Context, a Alert) error {
 		"at":      a.At.UTC().Format("2006-01-02T15:04:05Z"),
 		"message": a.Title(),
 		"test":    a.Test,
-	})
+	}
+	if a.IsCert() {
+		payload["kind"], payload["status"] = "certificate", "expiring"
+		payload["expires_at"] = a.CertExpires.UTC().Format("2006-01-02T15:04:05Z")
+	}
+	return postJSON(ctx, w.URL, payload)
 }

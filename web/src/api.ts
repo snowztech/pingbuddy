@@ -19,6 +19,7 @@ export interface Monitor {
   channels: number[];
   status: "pending" | "up" | "down";
   next_check: string;
+  cert_expires: string | null;
   last_check: Check | null;
   uptime: { day: number | null; week: number | null; month: number | null };
 }

@@ -39,8 +39,8 @@ func (e Email) Send(ctx context.Context, a Alert) error {
 	if a.Name != "" {
 		body += a.URL + "\r\n"
 	}
-	if a.Error != "" {
-		body += "\r\n" + a.Error + "\r\n"
+	if d := a.Detail(); d != "" {
+		body += "\r\n" + d + "\r\n"
 	}
 	return e.Mail.Send(ctx, e.To, a.Title(), body, a.At)
 }

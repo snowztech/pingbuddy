@@ -4,6 +4,10 @@ Notable changes to PingBuddy. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Added
+
+- Certificate expiry warnings. An https monitor alerts 14 and 3 days before its certificate expires, once each, and starts over when it's renewed. The monitor page shows when it expires, and the list flags it in the last 14 days.
+
 ## [0.1.3] - 2026-12-05
 
 ### Added

@@ -4,7 +4,7 @@ import { Menu, toast } from "@snowztech/ui/client";
 import { api, monitorInput, useApi, type Channel, type Check, type Day, type Monitor } from "../api";
 import { DayBars, MiniBars, ResponseChart } from "../charts";
 import { MonitorDialog, MonitorPagesDialog } from "../forms";
-import { every, monitorState, ms, percent, slow, withScheme, relative, monitorName, siteName, stateColor, stateLabel, time } from "../format";
+import { every, monitorState, ms, percent, slow, withScheme, relative, certificate, monitorName, siteName, stateColor, stateLabel, time } from "../format";
 import { Link, navigate } from "../router";
 import { Confirm, Dots, Loading, LoadError, PageHeader, SiteIcon, Stat } from "../ui";
 
@@ -143,6 +143,7 @@ function MonitorRow({ m }: { m: Monitor }) {
   // add the days to the list endpoint if someone watches hundreds.
   const { data: days } = useApi<Day[]>(`/monitors/${m.id}/days?days=30`, 300_000);
   const state = monitorState(m);
+  const cert = certificate(m.cert_expires);
   const last = m.last_check;
   return (
     <li>
@@ -154,6 +155,7 @@ function MonitorRow({ m }: { m: Monitor }) {
           <span className="pb-row-sub" data-tone={state === "down" ? "danger" : undefined}>
             {state === "down" && last?.error ? last.error : stateLabel[state]}
             {last && state !== "paused" ? ` · ${relative(last.at)}` : ""}
+            {state === "up" && cert?.soon && <span data-tone="warning"> · {cert.text}</span>}
           </span>
         </span>
         <span className="pb-row-bars">{days && <MiniBars days={days} />}</span>
@@ -184,6 +186,7 @@ export function MonitorPage({ id }: { id: string }) {
   if (!m) return <Loading rows={2} />;
 
   const state = monitorState(m);
+  const cert = certificate(m.cert_expires);
   const failed = (checks ?? []).filter((c) => !c.up);
 
   async function setPaused(paused: boolean) {
@@ -220,6 +223,7 @@ export function MonitorPage({ id }: { id: string }) {
         <span className="pb-muted">
           {state === "paused" ? " · not checking" : ` · ${every(m.interval_minutes)}`}
           {m.last_check && ` · checked ${relative(m.last_check.at)}`}
+          {cert && <span data-tone={cert.soon ? "warning" : undefined} title={`Until ${cert.date}`}> · {cert.text}</span>}
         </span>
       </PageHeader>
 

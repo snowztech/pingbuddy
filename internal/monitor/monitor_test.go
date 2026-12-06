@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
 	"time"
 
@@ -42,11 +43,11 @@ func TestCheckReadsTheBodyOnlyWhenAsked(t *testing.T) {
 	defer site.Close()
 	m := New(nil, nil, "test")
 
-	up, _, err := m.check(context.Background(), store.Monitor{URL: site.URL, ExpectStatus: 200, ExpectBody: "ok"})
+	up, _, _, err := m.check(context.Background(), store.Monitor{URL: site.URL, ExpectStatus: 200, ExpectBody: "ok"})
 	if !up || err != nil {
 		t.Fatalf("up = %v, err = %v, want up", up, err)
 	}
-	up, _, err = m.check(context.Background(), store.Monitor{URL: site.URL, ExpectBody: "healthy"})
+	up, _, _, err = m.check(context.Background(), store.Monitor{URL: site.URL, ExpectBody: "healthy"})
 	if up || err == nil {
 		t.Fatalf("up = %v, want down with a reason when the expected text is missing", up)
 	}
@@ -114,4 +115,61 @@ func openStore(t *testing.T) *store.Store {
 	}
 	t.Cleanup(func() { db.Close() })
 	return db
+}
+
+func TestCertWarning(t *testing.T) {
+	now := time.Now()
+	day := 24 * time.Hour
+	cases := []struct {
+		left time.Duration
+		want int
+	}{
+		{60 * day, 0},
+		{15 * day, 0},
+		{14*day + time.Hour, 14},
+		{9 * day, 14},
+		{3*day + time.Hour, 3},
+		{2 * time.Hour, 3},
+	}
+	for _, c := range cases {
+		if got := certWarning(now.Add(c.left), now); got != c.want {
+			t.Errorf("%v left: warning %d, want %d", c.left, got, c.want)
+		}
+	}
+}
+
+func TestCertWarnsOncePerStage(t *testing.T) {
+	db := openStore(t)
+	ctx := context.Background()
+	id, _ := db.AddMonitor(ctx, store.Monitor{URL: "https://example.com", IntervalMinutes: 1})
+	var sent []int
+	m := New(db, func(_ context.Context, a notify.Alert) {
+		sent = append(sent, int(a.CertExpires.Sub(a.At).Hours()/24))
+	}, "test")
+
+	day := 24 * time.Hour
+	now := time.Now()
+	// Each step is a check: how many days the certificate has left then.
+	for i, left := range []int{20, 14, 13, 10, 3, 2, 1, 60, 14} { // 60: renewed
+		claimed, err := db.ClaimDueMonitors(ctx, now.Add(time.Duration(i+1)*time.Hour))
+		if err != nil || len(claimed) != 1 || claimed[0].ID != id {
+			t.Fatalf("claim: %v %v", claimed, err)
+		}
+		m.watchCert(ctx, claimed[0], time.Now().Add(time.Duration(left)*day+time.Hour).Truncate(time.Second))
+	}
+	if want := []int{14, 3, 14}; !slices.Equal(sent, want) {
+		t.Fatalf("warnings at %v days, want %v: once at 14, once at 3, and again at 14 after a renewal", sent, want)
+	}
+}
+
+func TestCheckReadsTheCertificate(t *testing.T) {
+	site := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+	defer site.Close()
+	m := New(nil, nil, "test")
+	m.client = site.Client()
+
+	up, _, cert, err := m.check(context.Background(), store.Monitor{URL: site.URL})
+	if !up || err != nil || !cert.Equal(site.Certificate().NotAfter) {
+		t.Fatalf("up %v, cert %v, err %v, want the server's certificate expiry %v", up, cert, err, site.Certificate().NotAfter)
+	}
 }
