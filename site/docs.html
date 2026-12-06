@@ -14,6 +14,10 @@
   <meta property="og:image" content="https://pingbuddy.snowztech.com/og.png">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <script>
+    // Before the first paint, so a picked theme never flashes the other one.
+    try { const t = localStorage.getItem("theme"); if (t === "light") document.documentElement.dataset.theme = "light"; if (t === "dark") document.documentElement.removeAttribute("data-theme"); } catch {}
+  </script>
   <link rel="preload" href="https://cdn.jsdelivr.net/npm/@snowztech/ui-css@0.13/dist/fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@snowztech/ui-css@0.13/dist/fonts.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@snowztech/ui-css@0.13/dist/snowztech-ui.min.css">
@@ -29,14 +33,18 @@
     .sn-prose table { width: 100%; }
     .sn-prose td:first-child code { white-space: nowrap; }
     .sn-prose .sn-code pre { margin: 0; }
+    /* On a phone, long commands wrap instead of hiding their end off screen. */
+    @media (max-width: 600px) { .sn-prose pre code { white-space: pre-wrap; overflow-wrap: anywhere; } }
   </style>
 </head>
 <body>
   <a class="skip" href="#content">Skip to the docs</a>
   <div class="sn-container">
     <header class="sn-header">
-      <a class="sn-brand" href="/"><picture><source media="(prefers-color-scheme: dark)" srcset="/img/logo-dark.svg"><img src="/img/logo-light.svg" alt=""></picture>PingBuddy</a>
-      <nav class="sn-nav" aria-label="Site"><a href="/docs" aria-current="page">Docs</a><a href="https://github.com/snowztech/pingbuddy">GitHub</a><a class="get" href="#install">Install</a></nav>
+      <a class="sn-brand" href="/"><img class="on-light" src="/img/logo-light.svg" alt=""><img class="on-dark" src="/img/logo-dark.svg" alt="">PingBuddy</a>
+      <nav class="sn-nav" aria-label="Site"><a href="/docs" aria-current="page">Docs</a><a href="https://github.com/snowztech/pingbuddy">GitHub</a><a class="get" href="#install">Install</a>
+        <button class="sn-theme-toggle" data-sn-theme-toggle aria-label="Switch between light and dark"><span class="sn-theme-toggle__indicator"></span></button>
+      </nav>
     </header>
   </div>
 
@@ -130,10 +138,8 @@ make build &amp;&amp; bin/pingbuddy</code></pre>
         <h2>Monitors</h2>
         <p>Paste a URL and press <strong>Watch</strong>. Paste several at once to add them all. PingBuddy checks each one every 5 minutes, or anywhere from every minute to once a day. It says a site is down only after a few failed tries in a row, sends one alert per outage, and another when it's back.</p>
         <p>In a monitor's settings you can also ask for a status code and for text the page must contain.</p>
-        <picture>
-          <source media="(prefers-color-scheme: dark)" srcset="/img/monitor-dark.png">
-          <img class="shot" src="/img/monitor-light.png" loading="lazy" alt="One monitor: uptime over 24 hours, 7 and 30 days, a response time chart and 90 days of history">
-        </picture>
+        <img class="shot on-light" src="/img/monitor-light.png" loading="lazy" alt="One monitor: uptime over 24 hours, 7 and 30 days, a response time chart and 90 days of history">
+          <img class="shot on-dark" src="/img/monitor-dark.png" loading="lazy" alt="One monitor: uptime over 24 hours, 7 and 30 days, a response time chart and 90 days of history">
         <h3 id="certificates">Certificates</h3>
         <p>For an <code>https://</code> site it also watches the certificate. You get a warning 14 days before it expires, and again at 3. Certificates that renew themselves, like Let's Encrypt's, renew about a month ahead, so a warning means the renewal is stuck.</p>
       </section>
@@ -148,10 +154,8 @@ make build &amp;&amp; bin/pingbuddy</code></pre>
       <section id="jobs">
         <h2>Scheduled jobs</h2>
         <p>Under <strong>Jobs</strong>, choose <strong>Add job</strong>, then <strong>Call a URL</strong>. PingBuddy calls it on the schedule you pick, as a <code>GET</code> or a <code>POST</code> with a body and headers like <code>Authorization</code>. It keeps the last 100 runs, and alerts every channel when a run fails.</p>
-        <picture>
-          <source media="(prefers-color-scheme: dark)" srcset="/img/jobs-dark.png">
-          <img class="shot" src="/img/jobs-light.png" loading="lazy" alt="The Jobs page: scheduled POST and GET calls with their last status, and a nightly backup that pings in">
-        </picture>
+        <img class="shot on-light" src="/img/jobs-light.png" loading="lazy" alt="The Jobs page: scheduled POST and GET calls with their last status, and a nightly backup that pings in">
+          <img class="shot on-dark" src="/img/jobs-dark.png" loading="lazy" alt="The Jobs page: scheduled POST and GET calls with their last status, and a nightly backup that pings in">
       </section>
 
       <section id="status-pages">
@@ -160,10 +164,8 @@ make build &amp;&amp; bin/pingbuddy</code></pre>
         <h3 id="domain">On your own domain</h3>
         <p>To put a page on its own domain, like <code>status.acme.com</code>, fill in the page's <strong>Domain</strong> section and save. It then shows you the DNS record to add, and the line for your proxy if you use one. When PingBuddy does HTTPS, the DNS record is all it takes. <strong>Check domain</strong> tells you what's left, or that it's working.</p>
         <p>On that domain, visitors only ever see the status page, never your dashboard.</p>
-        <picture>
-          <source media="(prefers-color-scheme: dark)" srcset="/img/domain-dark.png">
-          <img class="shot" src="/img/domain-light.png" loading="lazy" alt="Putting a status page on status.acme.com: one CNAME record to add, then PingBuddy gets the HTTPS certificate">
-        </picture>
+        <img class="shot on-light" src="/img/domain-light.png" loading="lazy" alt="Putting a status page on status.acme.com: one CNAME record to add, then PingBuddy gets the HTTPS certificate">
+          <img class="shot on-dark" src="/img/domain-dark.png" loading="lazy" alt="Putting a status page on status.acme.com: one CNAME record to add, then PingBuddy gets the HTTPS certificate">
         <h3 id="badge">Badge</h3>
         <p>Each page has a badge that shows its status live, for a README or a website. The page's <strong>README badge</strong> section has the Markdown ready to copy.</p>
       </section>
@@ -248,7 +250,7 @@ DATA_DIR=/var/lib/pingbuddy pingbuddy backup /backups/pingbuddy-$(date +%F).db</
     <footer class="sn-footer">
       <div class="sn-footer__top">
         <div>
-          <a class="sn-brand" href="/"><picture><source media="(prefers-color-scheme: dark)" srcset="/img/logo-dark.svg"><img src="/img/logo-light.svg" alt=""></picture>PingBuddy</a>
+          <a class="sn-brand" href="/"><img class="on-light" src="/img/logo-light.svg" alt=""><img class="on-dark" src="/img/logo-dark.svg" alt="">PingBuddy</a>
           <p>Uptime checks and cron monitoring, on your own server.</p>
         </div>
         <nav class="sn-footer__cols" aria-label="Footer">

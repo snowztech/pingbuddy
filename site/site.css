@@ -1,5 +1,4 @@
-/* Shared by every page: the bar at the top, the footer, and the uptime strips
-   that are PingBuddy's look, here as in the dashboard. */
+/* Shared by every page. */
 body { margin: 0; background: var(--sn-bg); color: var(--sn-fg); font-family: var(--sn-font-body); }
 a { color: inherit; }
 img { max-width: 100%; }
@@ -9,17 +8,9 @@ img { max-width: 100%; }
 }
 .skip:focus { top: 12px; }
 
-.sn-brand picture, .sn-brand img { display: block; width: 26px; height: 26px; }
+.sn-brand img { width: 26px; height: 26px; }
 .sn-nav .get { padding: 5px 10px; border: 1px solid var(--sn-border-strong); border-radius: 6px; color: var(--sn-fg); }
 .sn-nav .get:hover { border-color: var(--sn-fg-muted); }
-
-/* One bar per day. The dashboard draws these the same way. */
-.strip { display: flex; gap: 2px; height: 28px; }
-.strip i { flex: 1; min-width: 1px; border-radius: 1px; background: var(--sn-success); opacity: 0.85; }
-.strip i.warn { background: var(--sn-warning); }
-.strip i.down { background: var(--sn-danger); }
-.strip i.none { background: var(--sn-border-subtle); }
-.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--sn-success); flex-shrink: 0; }
 
 pre.command { display: flex; align-items: center; gap: 12px; margin: 0; padding: 10px 10px 10px 16px; border: 1px solid var(--sn-border-strong); border-radius: 8px; background: var(--sn-bg-elev-1); }
 pre.command code { flex: 1; min-width: 0; overflow-x: auto; color: var(--sn-fg); font-family: var(--sn-font-mono); font-size: var(--sn-text-sm); white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -29,3 +20,22 @@ pre.command .sn-copy-btn { flex-shrink: 0; }
 /* The screenshots end in empty page. Cropping it keeps the eye on the content. */
 .shot.crop { aspect-ratio: 16 / 9; object-fit: cover; object-position: top; }
 .wide-shot.crop { aspect-ratio: 2 / 1; }
+
+/* Light and dark pictures. The theme is the OS's until someone picks one with the toggle,
+   which drops data-theme for dark and sets it to light. */
+:root .on-light, :root .on-dark { display: none; }
+:root[data-theme="light"] .on-light, :root:not([data-theme]) .on-dark { display: block; }
+@media (prefers-color-scheme: light) { :root[data-theme="system"] .on-light { display: block; } }
+@media (prefers-color-scheme: dark) { :root[data-theme="system"] .on-dark { display: block; } }
+.sn-header .sn-theme-toggle { margin-right: -6px; }
+
+.js .reveal { opacity: 0; transform: translateY(12px); transition: opacity 0.6s var(--sn-ease), transform 0.6s var(--sn-ease); }
+.js .reveal.in { opacity: 1; transform: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .js .reveal { opacity: 1; transform: none; transition: none; }
+}
+
+/* Links inside text look like links. */
+p a, li a { text-decoration: underline; text-decoration-color: var(--sn-border-strong); text-underline-offset: 3px; transition: text-decoration-color var(--sn-transition); }
+p a:hover, li a:hover { text-decoration-color: currentColor; }
