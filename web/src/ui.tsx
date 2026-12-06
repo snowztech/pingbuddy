@@ -78,7 +78,7 @@ export function Confirm({ open, title, children, action, onConfirm, onClose }: {
           <Button variant="ghost" onClick={onClose}>Cancel</Button>
           <Button
             variant="danger"
-            disabled={busy}
+            loading={busy}
             onClick={async () => {
               setBusy(true);
               try { await onConfirm(); } finally { setBusy(false); }

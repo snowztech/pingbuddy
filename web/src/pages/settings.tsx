@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowUpRightIcon, BellIcon, Button, Pulse, DatabaseIcon, IconButton, MailIcon, PlusIcon, Select, Switch, TerminalIcon, TrashIcon, UserIcon } from "@snowztech/ui";
+import { Spinner, ArrowUpRightIcon, BellIcon, Button, DatabaseIcon, IconButton, MailIcon, PlusIcon, Select, Switch, TerminalIcon, TrashIcon, UserIcon } from "@snowztech/ui";
 import { CopyButton, Dialog, toast } from "@snowztech/ui/client";
 import { api, useApi, type Channel, type ChannelKind, type DataInfo, type EmailSetup, type Me } from "../api";
 import { bytes, count, dateTime } from "../format";
@@ -129,7 +129,7 @@ function AlertsSection() {
                 <span>{shown(c)}</span>
               </div>
               <div className="pb-setting-control">
-                <Button size="sm" variant="ghost" disabled={testing === c.id} onClick={() => test(c)}>{testing === c.id ? "Sending…" : "Send test"}</Button>
+                <Button size="sm" variant="ghost" loading={testing === c.id} onClick={() => test(c)}>Send test</Button>
                 <IconButton size="sm" aria-label={`Remove ${channelName(c)}`} onClick={() => setRemoving(c)}><TrashIcon size={14} /></IconButton>
               </div>
             </div>
@@ -322,7 +322,7 @@ function UpdateNotice({ me }: { me: Me }) {
     return (
       <div className="pb-card pb-update" aria-live="polite">
         <div className="pb-update-row">
-          <Pulse color="var(--sn-fg)" />
+          <Spinner label={`Updating to ${me.update}`} />
           <div className="pb-setting-text">
             <b>Updating to {me.update}…</b>
             <span>{state === "slow" ? "This is taking longer than usual. If it's stuck, run this on your server:" : "PingBuddy restarts on the new version. It takes about a minute, and this page reloads by itself."}</span>
@@ -400,7 +400,7 @@ function ServerSection({ me, reload }: { me?: Me; reload: () => void }) {
           <span className="pb-setting-value pb-mono">{me?.version}</span>
         </Setting>
         <Setting label="Check for updates" hint="Asks GitHub once a day if a new version is out.">
-          <Button size="sm" variant="ghost" onClick={checkNow} disabled={checking}>{checking ? "Checking…" : "Check now"}</Button>
+          <Button size="sm" variant="ghost" onClick={checkNow} loading={checking}>Check now</Button>
           <Switch checked={me?.update_check ?? true} onChange={(e) => setUpdateCheck(e.target.checked)} aria-label="Check for updates" />
         </Setting>
         <Setting label="HTTPS" hint={me?.domain ? "PingBuddy gets and renews the certificates itself." : "From your proxy. Set DOMAIN to let PingBuddy do it."}>

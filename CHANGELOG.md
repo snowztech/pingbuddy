@@ -11,6 +11,7 @@ Notable changes to PingBuddy. The format follows [Keep a Changelog](https://keep
 
 ### Changed
 
+- Buttons show a spinner while they work, like Save, Check now and Send test, instead of switching to "Saving…".
 - The install script puts the previous version back when a new one doesn't start.
 - Status badges carry the PingBuddy mark before "status".
 

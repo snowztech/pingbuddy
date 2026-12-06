@@ -27,7 +27,7 @@ function FormDialog({ open, title, submit, onClose, onSubmit, children }: {
       actions={
         <>
           <Button variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button variant="primary" type="submit" form={id} disabled={busy}>{busy ? "Saving…" : submit}</Button>
+          <Button variant="primary" type="submit" form={id} loading={busy}>{submit}</Button>
         </>
       }
     >

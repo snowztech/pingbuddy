@@ -123,7 +123,7 @@ function QuickAdd({ text: [url, setUrl], error: [error, setError], onAdded, onMo
             setUrl([...urls(url), ...pasted].join(" "));
           }} placeholder="example.com" inputMode="url" autoComplete="off" spellCheck={false} size={big ? "lg" : undefined} aria-invalid={!!error || undefined} />
         <span className="pb-split">
-          <Button type="submit" variant="primary" size={big ? "lg" : undefined} disabled={busy}>Watch</Button>
+          <Button type="submit" variant="primary" size={big ? "lg" : undefined} loading={busy}>Watch</Button>
           <button type="button" className="pb-split-more" data-big={big || undefined} onClick={onMore} aria-label="More options" title="More options">
             <ChevronDownIcon size={14} />
           </button>

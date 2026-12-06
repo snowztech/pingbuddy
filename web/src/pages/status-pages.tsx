@@ -170,7 +170,7 @@ export function StatusPageEditor({ id }: { id: string }) {
           View page <ArrowUpRightIcon size={14} />
         </Button>
       )}
-      <Button type="submit" variant="primary" disabled={saving}>{saving ? "Saving…" : isNew ? "Create page" : "Save"}</Button>
+      <Button type="submit" variant="primary" loading={saving}>{isNew ? "Create page" : "Save"}</Button>
     </>
   );
 
@@ -343,7 +343,7 @@ function DomainSetup({ page }: { page: StatusPageConfig }) {
       <li>
         <b>Check it.</b>{auto && " PingBuddy gets the HTTPS certificate on the first visit, which can take a few seconds."}
         <div className="pb-check">
-          <Button type="button" onClick={check} disabled={checking}>{checking ? "Checking…" : "Check domain"}</Button>
+          <Button type="button" onClick={check} loading={checking}>Check domain</Button>
           {result && <p role="status" data-tone={result.ok ? "up" : "down"}>{result.ok && <CheckIcon size={14} />}{result.message}</p>}
         </div>
       </li>
