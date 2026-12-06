@@ -94,6 +94,16 @@ docker run -d --name pingbuddy -p 8080:8080 -v pingbuddy:/data ghcr.io/snowztech
 
 The setup code is in `docker logs pingbuddy`.
 
+## Updating
+
+Your monitors, history and settings carry over.
+
+- **Install script:** press **Update** in Settings, or run the install command again.
+- **Docker Compose:** `docker compose pull && docker compose up -d`
+- **Docker:** `docker pull ghcr.io/snowztech/pingbuddy`, then remove the container and run the same `docker run` again. The `pingbuddy` volume keeps your data.
+
+Settings tells you when a new version is out. [Release notes](https://github.com/snowztech/pingbuddy/releases) say what changed.
+
 ## Docs
 
 Everything else is at [pingbuddy.snowztech.com/docs](https://pingbuddy.snowztech.com/docs):
