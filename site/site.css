@@ -17,9 +17,8 @@ pre.command code { flex: 1; min-width: 0; overflow-x: auto; color: var(--sn-fg);
 pre.command .sn-copy-btn { flex-shrink: 0; }
 
 .shot { display: block; width: 100%; height: auto; border: 1px solid var(--sn-border-strong); border-radius: 10px; }
-/* The screenshots end in empty page. Cropping it keeps the eye on the content. */
-.shot.crop { aspect-ratio: 16 / 9; object-fit: cover; object-position: top; }
-.wide-shot.crop { aspect-ratio: 2 / 1; }
+/* The status page shot goes on to its incidents. Beside the text, its bars are enough. */
+.shot.status { aspect-ratio: 1720 / 1570; object-fit: cover; object-position: top; }
 
 /* Light and dark pictures. The theme is the OS's until someone picks one with the toggle,
    which drops data-theme for dark and sets it to light. */
@@ -39,3 +38,9 @@ pre.command .sn-copy-btn { flex-shrink: 0; }
 /* Links inside text look like links. */
 p a, li a { text-decoration: underline; text-decoration-color: var(--sn-border-strong); text-underline-offset: 3px; transition: text-decoration-color var(--sn-transition); }
 p a:hover, li a:hover { text-decoration-color: currentColor; }
+
+.sn-nav .gh { display: inline-flex; padding: 4px; }
+
+/* Every code block gets a copy button in its corner. */
+pre:has(> .copy) { position: relative; padding-right: 52px !important; }
+pre > .copy { position: absolute; top: 8px; right: 8px; }
