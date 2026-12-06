@@ -68,6 +68,8 @@ a { color: inherit; }
   line-height: var(--sn-leading-tight);
   overflow-wrap: anywhere;
 }
+.pb-page-sub > .pb-muted { flex: 1 1 0; min-width: 0; }
+.pb-page-sub:has(> .pb-muted) { align-items: baseline; }
 .pb-page-url { flex-basis: 100%; margin-bottom: var(--sn-s-1); overflow-wrap: anywhere; }
 .pb-page-sub { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sn-s-1); margin-top: var(--sn-s-2); color: var(--sn-fg-muted); font-size: var(--sn-text-sm); }
 .pb-page-action { display: flex; align-items: center; gap: var(--sn-s-2); min-height: calc(var(--sn-text-3xl) * 1.15); }

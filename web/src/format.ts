@@ -82,6 +82,19 @@ export function every(minutes: number) {
   return `every ${known ? known.short : `${minutes} minutes`}`;
 }
 
+/** "certificate expires in 54 days", and whether it's close enough that PingBuddy warns about it. */
+export function certificate(expires: string | null) {
+  if (!expires) return null;
+  const at = new Date(expires);
+  const days = Math.floor((at.getTime() - Date.now()) / 86_400_000);
+  const text =
+    days < 0 ? "certificate expired"
+    : days === 0 ? "certificate expires today"
+    : days === 1 ? "certificate expires tomorrow"
+    : `certificate expires in ${days} days`;
+  return { text, soon: days <= 14, date: at.toLocaleDateString(undefined, { dateStyle: "long" }) };
+}
+
 /** Slow answers get a warning color, so they stand out before they turn into outages. */
 export const slow = (n: number) => n >= 1000;
 

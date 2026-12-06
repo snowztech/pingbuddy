@@ -27,7 +27,7 @@ It runs as a single Go binary with the dashboard built in. Data lives in one SQL
 
 ## What it does
 
-- **Uptime checks.** Your sites and APIs, over HTTP(S), with an expected status and text if you want them.
+- **Uptime checks.** Your sites and APIs, over HTTP(S), with an expected status and text if you want them. A warning 14 and 3 days before a certificate expires.
 - **Status pages.** A public page for one or several services, with your logo, on your own domain like `status.acme.com` if you like.
 - **Heartbeats.** Your backup script or cron job pings PingBuddy when it works. No ping in time, you get an alert.
 - **Scheduled jobs.** PingBuddy calls a URL on a schedule, as a GET or a POST with a body and headers like `Authorization`, and keeps the history.
@@ -144,6 +144,8 @@ Your first Email channel also asks how PingBuddy should send it: a [Resend](http
 ### Monitors
 
 Paste a URL and press **Watch**. Paste several at once to add them all. PingBuddy checks each one every 5 minutes. It says a site is down only after a few failed tries in a row, sends one alert per outage, and another when it's back.
+
+For an `https://` site it also watches the certificate. You get a warning 14 days before it expires, and again at 3. Certificates that renew themselves, like Let's Encrypt's, renew about a month ahead, so a warning means the renewal is stuck.
 
 ### Status pages
 

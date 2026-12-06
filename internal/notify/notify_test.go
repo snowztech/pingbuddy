@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -104,5 +105,32 @@ func TestAlertTitleUsesTheName(t *testing.T) {
 	a.Name = ""
 	if got := a.Title(); got != "https://relay.farol.sh/healthz is down" {
 		t.Fatalf("got %q", got)
+	}
+}
+
+func TestCertificateAlert(t *testing.T) {
+	at := time.Date(2026, 12, 6, 9, 0, 0, 0, time.UTC)
+	a := Alert{URL: "https://api.acme.com", Name: "API", Up: true, At: at, CertExpires: at.Add(14*24*time.Hour + time.Hour)}
+	if got := a.Title(); got != "The certificate of API expires in 14 days" {
+		t.Errorf("title %q", got)
+	}
+	if got := a.Detail(); !strings.Contains(got, "Sun 20 Dec 2026 at 10:00 UTC") {
+		t.Errorf("detail %q, want the date it expires", got)
+	}
+	a.CertExpires = at.Add(5 * time.Hour)
+	if got := a.Title(); got != "The certificate of API expires today" {
+		t.Errorf("same day: %q", got)
+	}
+
+	var got map[string]any
+	hook := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		json.NewDecoder(r.Body).Decode(&got)
+	}))
+	defer hook.Close()
+	if err := (Webhook{URL: hook.URL}).Send(context.Background(), a); err != nil {
+		t.Fatal(err)
+	}
+	if got["kind"] != "certificate" || got["status"] != "expiring" || got["expires_at"] != "2026-12-06T14:00:00Z" {
+		t.Fatalf("webhook payload %v", got)
 	}
 }

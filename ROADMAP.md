@@ -46,7 +46,7 @@ Small scope, done well.
 **Checks**
 - [x] HTTP(S) with an expected status (like 200) and text the page must contain (like `ok`).
 - [ ] TCP port open.
-- [ ] SSL certificate expiry, alert 14 and 3 days before.
+- [x] SSL certificate expiry, alert 14 and 3 days before.
 - [x] Heartbeats: your backup script or external cron calls a PingBuddy URL when it finishes, and you get an alert when the call doesn't come in time.
 
 **Scheduled jobs**
@@ -67,7 +67,7 @@ Small scope, done well.
 - [x] A logo and a link back to your site.
 - [x] Custom domain per page, with the DNS record to add and a check that says what's left.
 - [x] Built-in HTTPS: set `DOMAIN` and PingBuddy gets its own certificates, for the dashboard and every status page domain. For people with no proxy.
-- [ ] An uptime badge for READMEs.
+- [x] An uptime badge for READMEs.
 
 **Run it for real**
 - [x] Install in one command: Docker Compose, Docker, or `install.sh` with systemd. A setup code guards the first account.
