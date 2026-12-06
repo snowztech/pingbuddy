@@ -4,6 +4,10 @@ Notable changes to PingBuddy. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Changed
+
+- PingBuddy has a website and docs at [pingbuddy.snowztech.com](https://pingbuddy.snowztech.com), and a shorter install command: `curl -fsSL https://pingbuddy.snowztech.com/install.sh | sh`. Settings and the install script show it too.
+
 ## [0.1.4] - 2026-12-06
 
 ### Added

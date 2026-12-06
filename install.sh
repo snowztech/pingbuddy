@@ -1,15 +1,15 @@
 #!/bin/sh
 # Installs or upgrades PingBuddy from the latest GitHub release:
 #
-#   curl -fsSL https://raw.githubusercontent.com/snowztech/pingbuddy/main/install.sh | sh
+#   curl -fsSL https://pingbuddy.snowztech.com/install.sh | sh
 #
-# On Linux with systemd it also runs PingBuddy as a service that starts on boot,
+# That address only fetches this file from GitHub. On Linux with systemd it also runs PingBuddy as a service that starts on boot,
 # and adds a helper so the dashboard's Update button can run this script.
 # Run it again to upgrade. PINGBUDDY_VERSION=v1.2.3 picks a version.
 #
 # With a domain pointed at the server, PingBuddy handles HTTPS itself:
 #
-#   curl -fsSL https://raw.githubusercontent.com/snowztech/pingbuddy/main/install.sh | DOMAIN=pingbuddy.example.com sh
+#   curl -fsSL https://pingbuddy.snowztech.com/install.sh | DOMAIN=pingbuddy.example.com sh
 set -eu
 
 repo=snowztech/pingbuddy
@@ -26,7 +26,7 @@ fail() { printf 'pingbuddy: %s\n' "$*" >&2; exit 1; }
 case $(uname -s) in
   Linux) os=linux ;;
   Darwin) os=darwin ;;
-  *) fail "no build for $(uname -s). Use Docker, see the README" ;;
+  *) fail "no build for $(uname -s). Use Docker: https://pingbuddy.snowztech.com/docs#docker" ;;
 esac
 case $(uname -m) in
   x86_64 | amd64) arch=amd64 ;;
@@ -260,10 +260,10 @@ if [ -n "$proxy" ]; then
     say "  }"
   else
     say "In it, send $domain to localhost:${port:-8080}. How:"
-    say "  https://github.com/$repo#behind-a-proxy-you-already-run"
+    say "  https://pingbuddy.snowztech.com/docs#proxy"
   fi
 elif [ -z "$domain" ]; then
   say ""
   say "Got a domain? Point it at this server, then run the installer again with it, for HTTPS:"
-  say "  curl -fsSL https://raw.githubusercontent.com/$repo/main/install.sh | DOMAIN=pingbuddy.example.com sh"
+  say "  curl -fsSL https://pingbuddy.snowztech.com/install.sh | DOMAIN=pingbuddy.example.com sh"
 fi

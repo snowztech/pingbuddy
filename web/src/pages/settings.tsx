@@ -24,7 +24,7 @@ const repo = "https://github.com/snowztech/pingbuddy";
 // The command that updates each kind of install, as the server reports it.
 const updateCommands: Record<string, string> = {
   docker: "docker compose pull && docker compose up -d",
-  script: "curl -fsSL https://raw.githubusercontent.com/snowztech/pingbuddy/main/install.sh | sh",
+  script: "curl -fsSL https://pingbuddy.snowztech.com/install.sh | sh",
 };
 
 export function SettingsPage() {

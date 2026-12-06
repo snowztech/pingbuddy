@@ -91,7 +91,8 @@ Small scope, done well.
 - [x] Settings says when a new version is out, with the update command for your install. Off with one switch.
 - [ ] README with a GIF, a 60-second install, screenshots.
 - [ ] A public demo instance, reset every night.
-- [ ] Docs: install, reverse proxy examples, config reference, adding a notifier. A `pingbuddy.dev` site when the README isn't enough anymore.
+- [x] Docs and a site at [pingbuddy.snowztech.com](https://pingbuddy.snowztech.com): install, reverse proxy, config reference, troubleshooting.
+- [ ] Docs: adding a notifier.
 - [ ] One-click templates for Coolify and Dokploy.
 - [x] CONTRIBUTING.md.
 - [ ] A few `good first issue` tickets (new notifiers are perfect for this).
